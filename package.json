@@ -26,6 +26,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vladmandic/face-api": "^1.7.15",
+    "supabase": "^3.8.0",
     "typescript": "^5.9.3"
   }
 }
