@@ -10,8 +10,8 @@ type View =
   | { at: "scan" }
   | { at: "pin"; error?: string; no?: string; reason?: string }
   | { at: "busy" }
-  // live: the camera saw them, and stays on for the next person.
-  | { at: "choose"; match: Match; live?: boolean; saving?: boolean }
+  // live: the camera saw them, and stays on for the next person. photo: what it saw.
+  | { at: "choose"; match: Match; live?: boolean; photo?: string; saving?: boolean }
   | { at: "done"; kind: "in" | "out"; text: string; detail: string; before?: string; name: string; live?: boolean }
   | { at: "problem"; text: string };
 
@@ -73,9 +73,9 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
     }
   }
 
-  async function choose(match: Match, kind: "in" | "out" | "move", live?: boolean) {
-    setView({ at: "choose", match, live, saving: true });
-    const result = await record(match.scanId, kind).catch((): KioskError => ({ error: "server" }));
+  async function choose(match: Match, kind: "in" | "out" | "move", live?: boolean, photo?: string) {
+    setView({ at: "choose", match, live, photo, saving: true });
+    const result = await record(match.scanId, kind, photo).catch((): KioskError => ({ error: "server" }));
     if ("error" in result) {
       const at = result.at ? ` at ${manilaClock(result.at)}.` : "";
       return setView({ at: "problem", text: PROBLEMS[result.error] + at });
@@ -96,7 +96,7 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
       <LiveScan
         name={view.at === "choose" ? view.match.name : view.at === "done" ? view.name : undefined}
         paused={!(view.at === "scan" || ((view.at === "choose" || view.at === "done") && view.live))}
-        onPerson={async (samples) => {
+        onPerson={async (samples, photo) => {
           const result = await identify(samples).catch(() => ({ error: "server" as const }));
           if ("error" in result) {
             if (result.error === "unknown") return "We don't recognise you. Come closer and face the light.";
@@ -104,7 +104,7 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
             return null;
           }
           // Unless they pressed something else meanwhile.
-          setView((v) => (v.at === "scan" ? { at: "choose", match: result, live: true } : v));
+          setView((v) => (v.at === "scan" ? { at: "choose", match: result, live: true, photo } : v));
           return null;
         }}
         // While it is being recorded, or just was, the result still has to be shown.
@@ -163,13 +163,14 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
           {view.match.missedOut && <p className="error">You didn&apos;t time out last time. Please tell HR, so your hours can be corrected.</p>}
           {view.match.openAt ? (
             <>
-              <button className="btn big" disabled={view.saving} onClick={() => choose(view.match, "move", view.live)}>Time in at {location}</button>
-              <button className="btn plain" disabled={view.saving} onClick={() => choose(view.match, "out", view.live)}>Time out only</button>
+              <button className="btn big" disabled={view.saving} onClick={() => choose(view.match, "move", view.live, view.photo)}>Time in at {location}</button>
+              <button className="btn plain" disabled={view.saving} onClick={() => choose(view.match, "out", view.live, view.photo)}>Time out only</button>
             </>
           ) : (
             <button className={`btn big ${view.match.suggest}`} disabled={view.saving}
-              onClick={() => choose(view.match, view.match.suggest, view.live)}>{LABEL[view.match.suggest]}</button>
+              onClick={() => choose(view.match, view.match.suggest, view.live, view.photo)}>{LABEL[view.match.suggest]}</button>
           )}
+          {view.photo && <p className="muted">Your photo is saved with this record.</p>}
           <button className="linklike" disabled={view.saving} onClick={home}>That&apos;s not me</button>
         </section>
       )}

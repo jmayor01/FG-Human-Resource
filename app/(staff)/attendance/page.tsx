@@ -16,8 +16,15 @@ type Row = {
   reason: string | null; voided_at: string | null; void_reason: string | null;
   authorized_by: string | null; created_by: string | null; voided_by: string | null;
   locations: { name: string };
+  attendance_photos: { taken_at: string } | null;
 };
 type Props = { searchParams: Promise<{ day?: string; who?: string; store?: string }> };
+
+/** What the camera saw at a scan. Loaded only once it is on the screen. */
+function Photo({ id, name, large }: { id: string; name: string; large?: boolean }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img className={large ? "shot large" : "shot"} src={`/attendance/photo/${id}`} alt={`Photo of ${name}`} loading="lazy" />;
+}
 
 export default async function AttendancePage({ searchParams }: Props) {
   const { supabase, staff } = await requireStaff();
@@ -26,7 +33,7 @@ export default async function AttendancePage({ searchParams }: Props) {
   const day = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) && !Number.isNaN(Date.parse(asked)) ? asked : today;
   const [records, shifts, employees, { stores, store }, users] = await Promise.all([
     supabase.from("attendance")
-      .select("id, employee_id, kind, happened_at, location_id, method, reason, voided_at, void_reason, authorized_by, created_by, voided_by, locations(name)")
+      .select("id, employee_id, kind, happened_at, location_id, method, reason, voided_at, void_reason, authorized_by, created_by, voided_by, locations(name), attendance_photos(taken_at)")
       .gte("happened_at", `${day}T00:00:00+08:00`).lt("happened_at", `${addDays(day, 1)}T00:00:00+08:00`)
       .order("happened_at").order("created_at").overrideTypes<Row[], { merge: false }>(),
     // The day before too: a night shift that started then may still be going.
@@ -91,12 +98,13 @@ export default async function AttendancePage({ searchParams }: Props) {
         <ul className="list">
           {present.map((p) => {
             const minutes = p.shifts.reduce((sum, s) => sum + (s.minutes ?? 0), 0);
+            const latest = p.records.findLast((r) => r.attendance_photos);
             const problem = p.shifts.find((s) => s.status === "no_in" || s.status === "no_out");
             return (
               <li key={p.id}>
                 <details className="person" open={opened === p.id || undefined}>
                   <summary>
-                    <Avatar first={p.first_name} last={p.last_name} />
+                    {latest ? <Photo id={latest.id} name={p.first_name} /> : <Avatar first={p.first_name} last={p.last_name} />}
                     <span className="grow">
                       <strong>{p.last_name}, {p.first_name}</strong><br />
                       <span className="muted">
@@ -112,7 +120,10 @@ export default async function AttendancePage({ searchParams }: Props) {
                   <ul className="records">
                     {p.records.map((r) => (
                       <li key={r.id}>
-                        <span className={r.voided_at ? "voided" : undefined}>
+                        {r.attendance_photos && (
+                          <a href={`/attendance/photo/${r.id}`} target="_blank" title="Open the photo"><Photo id={r.id} name={`${p.first_name} at ${manilaClock(r.happened_at)}`} large /></a>
+                        )}
+                        <span className={r.voided_at ? "grow voided" : "grow"}>
                           <strong>{r.kind === "in" ? "Time in" : "Time out"} {manilaClock(r.happened_at)}</strong><br />
                           <span className="muted">
                             {r.locations.name}

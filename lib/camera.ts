@@ -1,3 +1,17 @@
+/** Longest side of a saved picture. Enough to see the person and what is around the face, at about 40 KB. */
+const PICTURE_SIZE = 640;
+
+/** The whole camera picture as a JPEG in base64, or undefined if the browser can't make one. */
+export function takePicture(video: HTMLVideoElement) {
+  const scale = Math.min(1, PICTURE_SIZE / Math.max(video.videoWidth, video.videoHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(video.videoWidth * scale);
+  canvas.height = Math.round(video.videoHeight * scale);
+  canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
+  const [type, data] = canvas.toDataURL("image/jpeg", 0.6).split(",");
+  return type.startsWith("data:image/jpeg") ? data : undefined;
+}
+
 /** A wide screen asks for the wide picture laptop cameras give, whole: a squarer one is cut from it, which looks zoomed in. */
 export const openCamera = () => navigator.mediaDevices.getUserMedia({
   audio: false,

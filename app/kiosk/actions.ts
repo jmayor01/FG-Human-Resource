@@ -43,7 +43,7 @@ export async function approveByPin(employeeNo: string, pin: string, reason: stri
   return call<Match>("kiosk_override", { p_employee_no: employeeNo, p_pin: pin.replace(/\s/g, ""), p_reason: reason });
 }
 
-/** Moving times them out at the other store and in at this one. */
-export async function record(scanId: string, kind: "in" | "out" | "move") {
-  return call<{ at: string; minutes: number | null }>("kiosk_record", { p_scan_id: scanId, p_kind: kind });
+/** Moving times them out at the other store and in at this one. The photo is from the scan, as a JPEG in base64. */
+export async function record(scanId: string, kind: "in" | "out" | "move", photo?: string) {
+  return call<{ at: string; minutes: number | null }>("kiosk_record", { p_scan_id: scanId, p_kind: kind, p_photo: photo ?? null });
 }

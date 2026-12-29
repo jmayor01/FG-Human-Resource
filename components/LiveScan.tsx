@@ -1,16 +1,15 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { challenge, FIRST_ACTIONS, MOST_ACTIONS } from "@/lib/challenge";
-import { cameraError, openCamera } from "@/lib/camera";
+import { cameraError, openCamera, takePicture } from "@/lib/camera";
 import { distance, faceProblem, loadFaceReader, MATCH_DISTANCE, type FaceSample } from "@/lib/face";
 import { blinkWatcher, drawFace, jumped, loadEyeReader, type Sight } from "@/lib/liveness";
 
-/** Pictures needed to identify someone. The last one is taken after the actions. */
+/** Pictures needed to identify someone. At least one is taken at the blink. */
 const PICTURES = 3;
-/** Between readings, so there is time to see a blink. */
+/** Between readings before the blink, so there is time to see a blink. */
 const READ_EVERY_MS = 250;
-/** After mistakes, the next faces need more actions too, so leaving and coming back does not help. */
-const REMEMBER_MS = 5 * 60_000;
+/** Without the blinks by then, the lines turn red. */
+const DOUBT_MS = 6_000;
 /** A face may be missed for this long, for example in one bad frame. */
 const LOST_MS = 400;
 
@@ -22,8 +21,8 @@ type Props = {
   name?: string;
   /** Hides the camera and stops looking, but keeps it on so that it comes back at once. */
   paused: boolean;
-  /** Called with a live person's face. Returns what to say if they weren't recognised. */
-  onPerson: (samples: FaceSample[]) => Promise<string | null>;
+  /** Called with a live person's face and the camera picture. Returns what to say if they weren't recognised. */
+  onPerson: (samples: FaceSample[], photo?: string) => Promise<string | null>;
   /** The person being served walked away. */
   onLeave: () => void;
 };
@@ -37,10 +36,10 @@ let warm = false;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * The attendance camera. It stays on, and gives no name until the face has blinked,
- * which a photo can't do, and has done a few actions when asked, which a recording
- * can't time. To be quick, the face is read in between. The last picture must be of
- * the same person, so nothing can take the place of whoever did the actions.
+ * The attendance camera. It stays on, and gives no name until the face has
+ * blinked, which a photo can't do. To be quick, the face is read while waiting
+ * for the blink. The picture taken at the blink must be of the same person, so
+ * a photo can't take the place of whoever blinked.
  */
 export function LiveScan(props: Props) {
   const latest = useRef(props);
@@ -77,24 +76,16 @@ export function LiveScan(props: Props) {
       let last: Sight | undefined;
       let samples: FaceSample[] = [];
       let blinked = blinkWatcher();
-      let actions = challenge(FIRST_ACTIONS);
-      let passed = false;
-      let mistakes = 0;
-      let mistakeAt = 0;
+      let since = 0;
       let serving: string | undefined;
       let left = false;
       let hasBlinked = false;
       let readAt = 0;
-      const askActions = () => {
-        if (performance.now() - mistakeAt > REMEMBER_MS) mistakes = 0;
-        actions = challenge(Math.min(FIRST_ACTIONS + mistakes, MOST_ACTIONS));
-      };
       const startAgain = () => {
         samples = [];
         hasBlinked = false;
         blinked = blinkWatcher();
-        passed = false;
-        askActions();
+        since = performance.now();
       };
       /** Reads the followed face now. False if it isn't good enough, or is someone else. */
       const read = async (sight: Sight) => {
@@ -169,37 +160,23 @@ export function LiveScan(props: Props) {
           continue;
         }
 
-        hasBlinked = blinked(face) || hasBlinked;
-        if (!passed) {
-          const { state, say, resting } = actions(face);
-          if (state === "wrong") {
-            mistakes++;
-            mistakeAt = performance.now();
-            askActions();
-            setMark({ box: face, colour: "bad", label: "" });
-            setPrompt("Let's try again. Relax your face");
-            continue;
-          }
-          passed = state === "passed";
-          setMark({ box: face, colour: "", label: "" });
-          if (!passed) {
-            // Not while something is asked, because a reading can hide a quick answer.
-            if (resting && samples.length < PICTURES - 1 && performance.now() - readAt > READ_EVERY_MS) await read(face);
-            setPrompt(say);
-            continue;
-          }
-        }
+        const waited = performance.now() - since;
+        setMark(waited > DOUBT_MS
+          ? { box: face, colour: "bad", label: "Waiting for blink" }
+          : { box: face, colour: "", label: "Checking…" });
+        setPrompt(waited > DOUBT_MS ? "Please blink. No photos." : "Look at the camera and blink");
+
         if (!hasBlinked) {
-          setMark({ box: face, colour: "", label: "" });
-          setPrompt("Now blink");
+          hasBlinked = blinked(face);
+          const due = samples.length < PICTURES - 1 && performance.now() - readAt > READ_EVERY_MS;
+          if (!hasBlinked && due) await read(face);
+          // The next frame is read, when the eyes are open again.
           continue;
         }
-        setMark({ box: face, colour: "", label: "Checking…" });
-        setPrompt("Thank you");
         if (!await read(face)) { startAgain(); continue; }
         if (stopped) return;
         if (samples.length < PICTURES) continue;
-        const retry = await latest.current.onPerson(samples);
+        const retry = await latest.current.onPerson(samples, takePicture(video));
         if (stopped) return;
         if (retry) {
           setMark({ box: last, colour: "bad", label: "Not recognised" });
@@ -207,7 +184,6 @@ export function LiveScan(props: Props) {
           await pause(2500);
           last = undefined;
         } else {
-          mistakes = 0;
           while (!stopped && !latest.current.name && !latest.current.paused) await pause(20);
         }
       }

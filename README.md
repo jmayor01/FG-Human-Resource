@@ -38,11 +38,11 @@ Opening the scan screen also signs out any staff member who forgot to. The brows
 the setup after 400 days at most, or when its site data is cleared.
 
 - The time comes from the server and the location from the device's setup.
-- The person blinks, and does two small actions when asked, such as opening their mouth or
-  smiling. What is asked, when, and for how long is random (`lib/challenge.ts`), so a photo or a
-  recording is refused. A mistake adds an action. No name shows until then. The face is followed
-  frame by frame, so it can't be swapped in between.
-- Someone on a live video call, or who plays the right clip at the right moment, could still pass.
+- The person looks at the camera and blinks. No name shows until the blink is seen,
+  so a photo is refused. The face is followed frame by frame, so it can't be swapped for a
+  photo in between. A video of someone blinking could still pass, so the
+  camera picture is saved with each face record (`attendance_photos`) and shown on the Attendance page.
+  Pictures older than 60 days are removed when a new one is saved.
 - Matching limits are in `kiosk_identify`. Check them with real staff before payroll use.
 - Time in and time out take turns; the server refuses anything else. A time in older than
   16 hours (`private.max_shift`) counts as a missed time out, and the next record is a time in.
@@ -101,7 +101,8 @@ Cameras only work on `https` addresses or `localhost`.
 
 ## Face data
 
-- The scan runs on the phone or tablet. Photos are never uploaded or saved, only 128 numbers per view.
+- The scan runs on the phone or tablet. Registering saves only 128 numbers per view, no photo.
+  Only a time in or time out saves a picture.
 - The app cannot read those numbers back, even for HR (`supabase/migrations`).
 - They are deleted when consent is withdrawn or the employee is set to inactive.
 - Faces registered on one device work on every device. If a camera struggles with someone,

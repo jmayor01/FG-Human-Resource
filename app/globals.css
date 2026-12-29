@@ -353,3 +353,5 @@ table.data, table.plain { background: var(--card); border: 1px solid var(--line)
   tfoot { display: table-row-group; }
   a { color: inherit; text-decoration: none; }
 }
+.shot { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: #dfe5e1; flex: none; }
+.shot.large { display: block; width: 96px; height: 128px; border-radius: 8px; }
