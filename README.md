@@ -4,8 +4,8 @@ Web app for phones and tablets. Staff register employees and their faces, for a
 face recognition attendance system.
 
 **Built:** staff logins with roles, locations, employee details, consent, face registration,
-time in / time out by face or approval PIN, attendance list with corrections.
-**Not built yet:** hours, lateness, overtime and payroll reports.
+time in / time out by face or approval PIN, attendance list with corrections, hours report.
+**Not built yet:** work schedules, lateness, overtime, break rules and pay.
 
 ## Roles
 
@@ -14,7 +14,7 @@ time in / time out by face or approval PIN, attendance list with corrections.
 | Create users | HR, Manager | Manager | - |
 | Register employees and faces | yes | yes | yes |
 | Create an approval PIN | yes | yes | yes |
-| See attendance | yes | yes | yes |
+| See attendance and reports | yes | yes | yes |
 | Correct attendance, stores, devices | yes | yes | - |
 
 The database enforces these (`private.can_manage`, `private.is_hr`, `private.is_staff`).
@@ -37,6 +37,12 @@ the setup after 400 days at most, or when its site data is cleared.
   so a photo is refused. The face is followed frame by frame, so it can't be swapped for a
   photo in between. A video of someone blinking could still pass.
 - Matching limits are in `kiosk_identify`. Check them with real staff before payroll use.
+- Time in and time out take turns; the server refuses anything else. A time in older than
+  16 hours (`private.max_shift`) counts as a missed time out, and the next record is a time in.
+- For a minute after a record nothing more can be recorded, so someone who stays in front
+  of the camera can't time out by accident.
+- Hours (`attendance_report`) run from each time in to its time out, in whole minutes, and
+  belong to the day the shift started. Records without a partner count as no hours and are flagged.
 - Records are never edited or deleted. HR cancels one, with a reason, and adds another.
 
 ## Setup

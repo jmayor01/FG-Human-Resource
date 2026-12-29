@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { useKeptForm } from "@/components/useKeptForm";
 import { ROLE_NAME, type Role } from "@/lib/roles";
 import { createUser, resetPassword, setEnabled, type UserResult } from "./actions";
 
@@ -15,9 +16,9 @@ function Result({ result }: { result: UserResult }) {
 }
 
 export function CreateUserForm({ roles }: { roles: Role[] }) {
-  const [result, action, pending] = useActionState(createUser, null);
+  const [result, submit, pending] = useKeptForm(createUser, null, (r) => !!r?.error);
   return (
-    <form action={action} className="card">
+    <form onSubmit={submit} className="card">
       <h2>Create a user</h2>
       <div className="grid2">
         <label className="field">Full name<input name="name" maxLength={200} autoComplete="off" required /></label>

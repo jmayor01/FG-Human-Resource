@@ -8,7 +8,12 @@ export type Match = {
   name: string;
   lastKind: "in" | "out" | null;
   lastAt: string | null;
+  /** The only one they may record now. */
   suggest: "in" | "out";
+  /** They recorded less than a minute ago. */
+  wait: boolean;
+  /** Their last time in never got a time out. */
+  missedOut: boolean;
 };
 export type KioskError = { error: "device" | "unknown" | "pin" | "employee" | "locked" | "expired" | "duplicate" | "server"; at?: string };
 
@@ -37,5 +42,5 @@ export async function approveByPin(employeeNo: string, pin: string, reason: stri
 }
 
 export async function record(scanId: string, kind: "in" | "out") {
-  return call<{ at: string }>("kiosk_record", { p_scan_id: scanId, p_kind: kind });
+  return call<{ at: string; minutes: number | null }>("kiosk_record", { p_scan_id: scanId, p_kind: kind });
 }

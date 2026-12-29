@@ -20,6 +20,7 @@ export async function addRecord(_: FormResult, form: FormData): Promise<FormResu
   });
   if (error) return { error: "Couldn't add the record. Please try again." };
   revalidatePath("/attendance");
+  revalidatePath("/reports");
   return { ok: "Record added." };
 }
 
@@ -29,5 +30,6 @@ export async function cancelRecord(id: string, reason: string): Promise<string |
   const { error } = await supabase.rpc("void_attendance", { p_id: id, p_reason: reason.trim() });
   if (error) return "Couldn't cancel the record. Please try again.";
   revalidatePath("/attendance");
+  revalidatePath("/reports");
   return null;
 }

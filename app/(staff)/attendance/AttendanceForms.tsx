@@ -1,15 +1,16 @@
 "use client";
-import { useActionState, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { useKeptForm } from "@/components/useKeptForm";
 import { addRecord, cancelRecord } from "./actions";
 
 type Option = { id: string; name: string };
 
 export function AddRecordForm({ employees, locations, day }: { employees: Option[]; locations: Option[]; day: string }) {
-  const [state, action, pending] = useActionState(addRecord, null);
+  const [state, submit, pending] = useKeptForm(addRecord, null, (r) => !!r?.error);
   return (
     <details className="card">
       <summary>Add a missing record</summary>
-      <form action={action} className="grid2">
+      <form onSubmit={submit} className="grid2">
         <label className="field">Employee
           <select name="employee_id" required defaultValue="">
             <option value="">Choose an employee</option>

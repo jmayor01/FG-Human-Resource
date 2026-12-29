@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { approveByPin, identify, lockDevice, record, type KioskError, type Match } from "@/app/kiosk/actions";
-import { manilaClock, manilaTime } from "@/lib/time";
+import { hours, manilaClock, manilaTime } from "@/lib/time";
 import { LiveScan } from "./LiveScan";
 
 type View =
@@ -54,7 +54,8 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
 
   // Goes back to the start by itself, so nobody is left identified on the screen.
   useEffect(() => {
-    const seconds = { scan: 0, busy: 0, pin: 120, choose: 30, done: 2, problem: 8 }[view.at];
+    const seconds = view.at === "choose" && view.match.wait ? 5
+      : { scan: 0, busy: 0, pin: 120, choose: 30, done: 2, problem: 8 }[view.at];
     if (!seconds) return;
     const timer = setTimeout(() => setView({ at: "scan" }), seconds * 1000);
     return () => clearTimeout(timer);
@@ -78,7 +79,7 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
       const at = result.at ? ` at ${manilaClock(result.at)}.` : "";
       return setView({ at: "problem", text: PROBLEMS[result.error] + at });
     }
-    setView({ at: "done", text: `${LABEL[kind]} recorded`, detail: `${match.name} · ${manilaClock(result.at)} · ${location}`, name: match.name, live });
+    setView({ at: "done", text: `${LABEL[kind]} recorded`, detail: [match.name, manilaClock(result.at), result.minutes === null ? location : `${hours(result.minutes)} worked`].join(" · "), name: match.name, live });
   }
 
   return (
@@ -144,12 +145,11 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
               ? `Last record: ${LABEL[view.match.lastKind]}, ${manilaTime(view.match.lastAt)}`
               : "No records yet"}
           </p>
-          <div className="grid2">
-            {(["in", "out"] as const).map((kind) => (
-              <button key={kind} className={kind === view.match.suggest ? "btn big" : "btn big plain"}
-                disabled={view.saving} onClick={() => choose(view.match, kind, view.live)}>{LABEL[kind]}</button>
-            ))}
-          </div>
+          {view.match.missedOut && <p className="error">You didn&apos;t time out last time. Please tell HR, so your hours can be corrected.</p>}
+          {view.match.wait ? <p>That was just recorded, so there is nothing more to do.</p> : (
+            <button className="btn big" disabled={view.saving}
+              onClick={() => choose(view.match, view.match.suggest, view.live)}>{LABEL[view.match.suggest]}</button>
+          )}
           <button className="btn plain" disabled={view.saving} onClick={home}>That&apos;s not me</button>
         </section>
       )}

@@ -1,0 +1,53 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { addDays, manilaDate } from "./time";
+
+/** One time in with its time out, or a record whose partner is missing. */
+export type Shift = {
+  employeeId: string;
+  employeeNo: string;
+  name: string;
+  /** The Philippine date it started. */
+  day: string;
+  store: string;
+  timeIn: string | null;
+  timeOut: string | null;
+  minutes: number | null;
+  status: "ok" | "working" | "no_out" | "no_in";
+};
+export type Total = { id: string; no: string; name: string; days: number; minutes: number; problems: number; shifts: Shift[] };
+
+export const STATUS = { ok: "", working: "Still working", no_out: "No time out", no_in: "No time in" };
+
+const isDay = (text?: string): text is string =>
+  !!text && /^\d{4}-\d{2}-\d{2}$/.test(text) && new Date(`${text}T00:00:00Z`).toJSON()?.slice(0, 10) === text;
+
+/** The half of the month a day is in: 1 to 15, or 16 to the end. */
+export function halfMonth(day: string) {
+  const month = day.slice(0, 8);
+  if (Number(day.slice(8)) <= 15) return { from: `${month}01`, to: `${month}15` };
+  const nextMonth = addDays(`${month}28`, 4).slice(0, 8);
+  return { from: `${month}16`, to: addDays(`${nextMonth}01`, -1) };
+}
+
+/** The dates asked for in the address, or this half of the month. */
+export function readRange(asked: { from?: string; to?: string }) {
+  const { from, to } = asked;
+  if (isDay(from) && isDay(to) && from <= to && addDays(from, 366) >= to) return { from, to };
+  return halfMonth(manilaDate());
+}
+
+export async function getReport(supabase: SupabaseClient, from: string, to: string) {
+  const { data, error } = await supabase.rpc("attendance_report", { p_from: from, p_to: to });
+  if (error) throw error;
+  const totals = new Map<string, Total>();
+  for (const shift of data as Shift[]) {
+    const total = totals.get(shift.employeeId)
+      ?? { id: shift.employeeId, no: shift.employeeNo, name: shift.name, days: 0, minutes: 0, problems: 0, shifts: [] };
+    totals.set(shift.employeeId, total);
+    total.shifts.push(shift);
+    total.minutes += shift.minutes ?? 0;
+    if (shift.status === "no_in" || shift.status === "no_out") total.problems += 1;
+  }
+  for (const total of totals.values()) total.days = new Set(total.shifts.map((s) => s.day)).size;
+  return [...totals.values()];
+}

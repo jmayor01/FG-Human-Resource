@@ -55,7 +55,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                   {" "}· {r.employees.last_name}, {r.employees.first_name}<br />
                   <span className="muted">
                     {r.employees.employee_no} · {r.locations.name}
-                    {r.employees.location_id && r.employees.location_id !== r.location_id && " (not their usual location)"}
+                    {r.employees.location_id && r.employees.location_id !== r.location_id && " (not their usual store)"}
                     {" "}· {METHOD[r.method]}{r.method !== "face" && ` ${who(r.authorized_by ?? r.created_by)}`}{r.reason && `: ${r.reason}`}
                   </span>
                 </span>

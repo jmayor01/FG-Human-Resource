@@ -1,11 +1,11 @@
 "use client";
-import { useActionState } from "react";
+import { useKeptForm } from "@/components/useKeptForm";
 import { signIn } from "./actions";
 
 export function LoginForm() {
-  const [error, action, pending] = useActionState(signIn, null);
+  const [error, submit, pending] = useKeptForm(signIn, null, (e) => !!e);
   return (
-    <form action={action} className="card">
+    <form onSubmit={submit} className="card">
       <label className="field">Email
         <input name="email" type="email" autoComplete="username" required />
       </label>
