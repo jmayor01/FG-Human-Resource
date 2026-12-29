@@ -182,7 +182,6 @@ main.kiosk .field { text-align: left; }
 .stage { position: absolute; inset: 0; overflow: hidden; container-type: size; }
 .stage .camera { position: absolute; left: 50%; top: 50%; translate: -50% -50%; border-radius: 0; width: max(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); }
 .stage .box span { font-size: 1.25rem; padding: .2rem .75rem; box-shadow: 0 1px 6px #0006; }
-.stage .guide { position: absolute; left: 50%; top: 50%; height: min(50cqh, 90cqw); aspect-ratio: 3 / 4; translate: -50% -50%; border: 4px dashed #ffffffb0; border-radius: 50%; }
 .stage .prompt { position: absolute; left: 50%; top: 5.5rem; translate: -50% 0; width: max-content; max-width: calc(100% - 1.5rem); min-height: 0; padding: .5rem 1.1rem; border-radius: 12px; background: #000a; color: #fff; }
 main.kiosk > .sheet { margin: auto auto max(.75rem, env(safe-area-inset-bottom)); gap: .75rem; padding: 1rem 1.25rem; border-radius: 18px; box-shadow: 0 4px 24px #0008; animation: rise .18s ease-out; }
 .sheet.done { padding-block: 1.25rem; }

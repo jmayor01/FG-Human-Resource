@@ -236,7 +236,6 @@ export function LiveScan(props: Props) {
           }}>{mark.label && <span>{mark.label}</span>}</div>
         )}
       </div>
-      {!mark && !props.name && <div className="guide" />}
       {!props.name && <p className="prompt" aria-live="polite">{prompt}</p>}
     </div>
   );

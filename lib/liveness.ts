@@ -75,8 +75,8 @@ export function drawFace(canvas: HTMLCanvasElement, face: Sight | undefined, col
   };
   pen.strokeStyle = colour;
   pen.lineCap = "round";
-  join(mesh, 0.75, 0.55);
-  join(features, 2.25, 1);
+  join(mesh, 0.75, 0.2);
+  join(features, 2, 0.45);
 }
 
 /** True when this can't be the same face a moment later, such as one photo swapped for another. */
