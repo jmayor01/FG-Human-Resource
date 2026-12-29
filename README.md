@@ -6,7 +6,8 @@ face recognition attendance system.
 **Built:** staff logins with roles, locations, employee details, consent, face registration,
 time in / time out by face or approval PIN, attendance list with corrections, hours report, hourly wages, basic and holiday pay, and SSS, PhilHealth and
 Pag-IBIG details.
-**Not built yet:** work schedules, lateness, overtime, break rules, deductions and net pay.
+Payroll: payslips, cash advances, monthly contributions and 13th month pay.
+**Not built yet:** work schedules, and lateness, breaks and leave worked out from them.
 
 ## Roles
 
