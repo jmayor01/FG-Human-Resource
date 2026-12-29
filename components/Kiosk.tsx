@@ -127,7 +127,7 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
           <p className="muted">For a manager, HR or super admin. Create the PIN on your own phone, under My profile.</p>
           <label className="field">Employee number<input name="no" defaultValue={view.no} autoComplete="off" required /></label>
           <label className="field">Why is a PIN needed?
-            <textarea name="reason" defaultValue={view.reason} rows={3} maxLength={500} required />
+            <textarea name="reason" defaultValue={view.reason} rows={2} maxLength={500} required />
           </label>
           <label className="field">Your PIN<input name="pin" type="password" inputMode="numeric" autoComplete="off" maxLength={7} required /></label>
           {view.error && <p className="error" role="alert">{view.error}</p>}
