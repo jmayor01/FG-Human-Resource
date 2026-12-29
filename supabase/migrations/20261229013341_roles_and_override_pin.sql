@@ -179,7 +179,7 @@ alter table private.scans
   add column reason text;
 alter table public.attendance
   add column authorized_by uuid references public.staff (user_id),
-  add check (method <> 'pin' or (authorized_by is not null and length(trim(reason)) > 0)) not valid;
+  add check (method <> 'pin' or (authorized_by is not null and coalesce(length(trim(reason)), 0) > 0)) not valid;
 create index on private.scans (authorized_by);
 create index on public.attendance (authorized_by);
 
@@ -247,7 +247,7 @@ declare
   employee uuid;
 begin
   if k.id is null then return jsonb_build_object('error', 'device'); end if;
-  if length(trim(p_reason)) not between 1 and 500 then
+  if coalesce(length(trim(p_reason)), 0) not between 1 and 500 then
     raise exception 'A reason is required' using errcode = '22023';
   end if;
   -- Locked so that guesses sent at the same time are all counted.
