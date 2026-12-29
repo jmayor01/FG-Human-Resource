@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { Shell } from "@/components/Shell";
-import { requireHr } from "@/lib/supabase";
+import { requireStaff } from "@/lib/supabase";
 
 export default async function EmployeesPage() {
-  const supabase = await requireHr();
+  const { supabase, staff } = await requireStaff();
   const { data, error } = await supabase
     .from("employees")
     .select("id, employee_no, first_name, last_name, status, locations(name), face_templates(id)")
@@ -11,7 +11,7 @@ export default async function EmployeesPage() {
   if (error) throw error;
 
   return (
-    <Shell>
+    <Shell staff={staff}>
       <div className="row between">
         <h1>Employees</h1>
         <Link className="btn" href="/employees/new">Register employee</Link>

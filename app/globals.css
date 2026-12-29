@@ -18,7 +18,7 @@ main.narrow { max-width: 26rem; padding-top: 12vh; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1.25rem; display: grid; gap: 1rem; }
 .grid2 { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
 label.field { display: grid; gap: .3rem; font-weight: 600; align-content: start; }
-input:not([type=checkbox]), select { font: inherit; width: 100%; min-height: 48px; padding: .5rem .75rem; border: 1px solid #8b998f; border-radius: 8px; background: #fff; color: inherit; }
+input:not([type=checkbox]), select, textarea { font: inherit; width: 100%; min-height: 48px; padding: .5rem .75rem; border: 1px solid #8b998f; border-radius: 8px; background: #fff; color: inherit; }
 label.check { display: flex; gap: .75rem; align-items: flex-start; }
 label.check input { width: 1.5rem; height: 1.5rem; flex: none; accent-color: var(--brand); }
 .btn { font: inherit; font-weight: 600; min-height: 48px; padding: .5rem 1.25rem; border-radius: 8px; border: 1px solid var(--brand); background: var(--brand); color: #fff; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -28,7 +28,7 @@ label.check input { width: 1.5rem; height: 1.5rem; flex: none; accent-color: var
 :focus-visible { outline: 3px solid #d18b00; outline-offset: 2px; }
 .muted { color: var(--muted); }
 .error { background: var(--bad-bg); color: var(--bad); padding: .75rem 1rem; border-radius: 8px; }
-.tag { font-size: .875rem; font-weight: 600; padding: .15rem .6rem; border-radius: 6px; background: #e8ecea; white-space: nowrap; }
+.tag { font-size: .875rem; font-weight: 600; padding: .15rem .6rem; border-radius: 6px; background: #e8ecea;  }
 .tag.good { background: var(--good-bg); color: var(--brand); }
 ul.list { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
 ul.list li + li { border-top: 1px solid var(--line); }
@@ -52,3 +52,10 @@ main.kiosk .field { text-align: left; }
 .card.done { background: var(--good-bg); border-color: var(--brand); padding: 3rem 1.25rem; }
 .voided > strong { text-decoration: line-through; }
 summary { font-weight: 600; cursor: pointer; min-height: 32px; }
+.stack { display: grid; gap: .75rem; }
+.notebox { background: var(--good-bg); border-radius: 8px; padding: 1rem; display: grid; gap: .75rem; }
+code { font-size: 1.15em; user-select: all; }
+.pin { background: var(--good-bg); border-radius: 8px; padding: 1rem; display: grid; justify-items: center; }
+.pin strong { font-size: 2.75rem; letter-spacing: .08em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.notebox dl { display: block; }
+.notebox dd { margin: 0 0 .5rem; }

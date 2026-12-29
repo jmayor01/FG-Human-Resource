@@ -3,13 +3,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { CONSENT_VERSION } from "@/lib/consent";
 import { EMBEDDING_SIZE, FACE_MODEL, type FaceSample } from "@/lib/face";
-import { requireHr } from "@/lib/supabase";
+import { requireStaff } from "@/lib/supabase";
 
 export type FormResult = { error?: string; ok?: string } | null;
 export type FormState = { error: string; values: Record<string, string>; sameName?: boolean } | null;
 
 export async function saveEmployee(id: string | null, _: FormState, form: FormData): Promise<FormState> {
-  const supabase = await requireHr();
+  const { supabase } = await requireStaff();
   const text = (key: string) => String(form.get(key) ?? "").trim();
   const row = {
     employee_no: text("employee_no"),
@@ -56,19 +56,8 @@ export async function saveEmployee(id: string | null, _: FormState, form: FormDa
   redirect(id ? `/employees/${id}` : `/employees/${data.id}/face`);
 }
 
-export async function setPin(employeeId: string, _: FormResult, form: FormData): Promise<FormResult> {
-  const supabase = await requireHr();
-  const pin = String(form.get("pin") ?? "");
-  if (!/^\d{4,6}$/.test(pin)) return { error: "Use 4 to 6 digits." };
-  if (pin !== form.get("again")) return { error: "The two PINs don't match." };
-  const { error } = await supabase.rpc("set_employee_pin", { p_employee_id: employeeId, p_pin: pin });
-  if (error) return { error: "Couldn't save the PIN. Please try again." };
-  revalidatePath(`/employees/${employeeId}`);
-  return { ok: "PIN saved." };
-}
-
 export async function enrollFace(employeeId: string, signedName: string, samples: FaceSample[]): Promise<string | null> {
-  const supabase = await requireHr();
+  const { supabase } = await requireStaff();
   const valid = signedName.trim().length > 0 && Array.isArray(samples) && samples.every(
     (s) => Array.isArray(s.embedding) && s.embedding.length === EMBEDDING_SIZE && s.embedding.every(Number.isFinite),
   );
@@ -88,7 +77,7 @@ export async function enrollFace(employeeId: string, signedName: string, samples
 }
 
 export async function withdrawConsent(employeeId: string): Promise<string | null> {
-  const supabase = await requireHr();
+  const { supabase } = await requireStaff();
   const { error } = await supabase.rpc("withdraw_face_consent", { p_employee_id: employeeId });
   if (error) return "Couldn't delete the face data. Please try again.";
   revalidatePath("/");

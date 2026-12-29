@@ -1,11 +1,29 @@
 # FG Human Resource
 
-Web app for phones and tablets. HR registers employees and their faces, for a
+Web app for phones and tablets. Staff register employees and their faces, for a
 face recognition attendance system.
 
-**Built:** HR login, locations, employee details, consent, face registration,
-time in / time out by face or PIN, attendance list with corrections.
+**Built:** staff logins with roles, locations, employee details, consent, face registration,
+time in / time out by face or approval PIN, attendance list with corrections.
 **Not built yet:** hours, lateness, overtime and payroll reports.
+
+## Roles
+
+| | Super Admin | HR | Manager |
+|---|---|---|---|
+| Create users | HR, Manager | Manager | - |
+| Register employees and faces | yes | yes | yes |
+| Create an approval PIN | yes | yes | yes |
+| See attendance | yes | yes | yes |
+| Correct attendance, locations, devices | yes | yes | - |
+
+The database enforces these (`private.can_manage`, `private.is_hr`, `private.is_staff`).
+New users get a temporary password that they must change. Users are turned off, not deleted.
+
+**Approval PIN:** for when the camera can't recognise an employee. Staff create a 6 digit PIN
+under **My profile** and type it on the attendance device with the employee number and a reason.
+It works once, for 10 minutes. The record keeps who approved it and why. Five wrong PINs lock
+PIN entry on that device for 15 minutes.
 
 ## Attendance
 
@@ -23,14 +41,15 @@ the setup after 400 days at most, or when its site data is cleared.
 
 1. Create a Supabase project and run every file in `supabase/migrations` in its SQL editor.
 2. In Supabase, turn off public sign-ups (Authentication > Sign In / Providers).
-3. Add each HR user under Authentication > Users, then allow them in the SQL editor:
+3. Add the first super admin under Authentication > Users, then allow them in the SQL editor.
+   They create everyone else in the app, under Users.
 
    ```sql
-   insert into public.hr_users (user_id)
-   select id from auth.users where email = 'hr@example.com';
+   insert into public.staff (user_id, full_name, role)
+   select id, 'Full Name', 'super_admin' from auth.users where email = 'admin@example.com';
    ```
 
-4. Import this repository in Vercel and set the two variables in `.env.example`.
+4. Import this repository in Vercel and set the three variables in `.env.example`.
 
 To run locally, copy `.env.example` to `.env.local`, fill it in, then `npm install` and `npm run dev`.
 Cameras only work on `https` addresses or `localhost`.
@@ -41,5 +60,5 @@ Cameras only work on `https` addresses or `localhost`.
 - The app cannot read those numbers back, even for HR (`supabase/migrations`).
 - They are deleted when consent is withdrawn or the employee is set to inactive.
 - A face that already belongs to another employee is refused.
-- HR should be present during registration.
+- Staff should be present during registration.
 - The consent text in `lib/consent.ts` is a draft for the Data Protection Officer to review.

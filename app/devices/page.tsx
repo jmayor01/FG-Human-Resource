@@ -5,7 +5,7 @@ import { manilaTime } from "@/lib/time";
 import { DisconnectButton, SetUpForm } from "./DeviceForms";
 
 export default async function DevicesPage() {
-  const supabase = await requireHr();
+  const { supabase, staff } = await requireHr();
   const [devices, locations] = await Promise.all([
     supabase.from("kiosks").select("id, name, last_seen_at, locations(name)").is("revoked_at", null).order("created_at"),
     supabase.from("locations").select("id, name").order("name"),
@@ -13,7 +13,7 @@ export default async function DevicesPage() {
   const error = devices.error ?? locations.error;
   if (error) throw error;
   return (
-    <Shell>
+    <Shell staff={staff}>
       <h1>Devices</h1>
       {devices.data!.length > 0 && (
         <ul className="list">

@@ -1,0 +1,36 @@
+import { Shell } from "@/components/Shell";
+import { canCreate, ROLE_NAME, type Role } from "@/lib/roles";
+import { requireHr } from "@/lib/supabase";
+import { CreateUserForm, UserButtons } from "./UserForms";
+
+export default async function UsersPage() {
+  const { supabase, staff } = await requireHr();
+  const { data, error } = await supabase.from("staff")
+    .select("user_id, full_name, role, disabled_at").order("created_at")
+    .overrideTypes<{ user_id: string; full_name: string; role: Role; disabled_at: string | null }[], { merge: false }>();
+  if (error) throw error;
+  const roles = canCreate(staff.role);
+  return (
+    <Shell staff={staff}>
+      <h1>Users</h1>
+      <p className="muted">People who can sign in. Employees who only record attendance don&apos;t need a user.</p>
+      <ul className="list">
+        {data.map((u) => {
+          const name = u.full_name || ROLE_NAME[u.role];
+          return (
+            <li key={u.user_id}>
+              <div className="stack">
+                <div className="row between">
+                  <strong>{name}{u.user_id === staff.user_id && " (you)"}</strong>
+                  <span className="tag">{ROLE_NAME[u.role]}{u.disabled_at && " · Off"}</span>
+                </div>
+                {roles.includes(u.role) && <UserButtons id={u.user_id} name={name} enabled={!u.disabled_at} />}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <CreateUserForm roles={roles} />
+    </Shell>
+  );
+}

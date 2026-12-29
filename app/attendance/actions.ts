@@ -4,7 +4,7 @@ import type { FormResult } from "@/app/employees/actions";
 import { requireHr } from "@/lib/supabase";
 
 export async function addRecord(_: FormResult, form: FormData): Promise<FormResult> {
-  const supabase = await requireHr();
+  const { supabase } = await requireHr();
   const text = (key: string) => String(form.get(key) ?? "").trim();
   const at = new Date(`${text("at")}:00+08:00`); // typed as Philippine time
   if (!text("employee_id") || !text("location_id") || !text("reason") || Number.isNaN(at.getTime())) {
@@ -24,7 +24,7 @@ export async function addRecord(_: FormResult, form: FormData): Promise<FormResu
 }
 
 export async function cancelRecord(id: string, reason: string): Promise<string | null> {
-  const supabase = await requireHr();
+  const { supabase } = await requireHr();
   if (!reason.trim()) return "A reason is needed.";
   const { error } = await supabase.rpc("void_attendance", { p_id: id, p_reason: reason.trim() });
   if (error) return "Couldn't cancel the record. Please try again.";

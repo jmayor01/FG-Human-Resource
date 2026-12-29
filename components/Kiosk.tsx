@@ -1,13 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { identify, identifyByPin, record, type KioskError, type Match } from "@/app/kiosk/actions";
+import { approveByPin, identify, record, type KioskError, type Match } from "@/app/kiosk/actions";
 import { manilaClock, manilaTime } from "@/lib/time";
 import { FaceCapture, randomSteps, type ScanStep } from "./FaceCapture";
 
 type View =
   | { at: "scan"; id: number; steps: ScanStep[]; skip?: number[] }
-  | { at: "pin"; error?: string }
+  | { at: "pin"; error?: string; no?: string; reason?: string }
   | { at: "busy" }
   | { at: "choose"; match: Match }
   | { at: "done"; text: string; detail: string }
@@ -16,13 +16,14 @@ type View =
 const PROBLEMS: Record<KioskError["error"], string> = {
   device: "This device is no longer set up. Please tell HR.",
   unknown: "We couldn't recognise you.",
-  pin: "That employee number and PIN don't match.",
-  locked: "Too many wrong tries. Wait 15 minutes, or ask HR.",
+  pin: "That PIN is wrong, already used or expired.",
+  employee: "There is no active employee with that number.",
+  locked: "Too many wrong PINs. PIN entry is locked for 15 minutes. Face scan still works.",
   expired: "That took too long. Please start again.",
   duplicate: "Already recorded",
   server: "Couldn't reach the server. Nothing was recorded.",
 };
-/** After this many failed scans in a row, scanning pauses. The PIN still works. */
+/** After this many failed scans in a row, scanning pauses. A PIN still works. */
 const MAX_FAILS = 3;
 const PAUSE_MS = 30_000;
 let scanCount = 0;
@@ -57,7 +58,7 @@ export function Kiosk({ location }: { location: string }) {
 
   // Goes back to the start by itself, so nobody is left identified on the screen.
   useEffect(() => {
-    const seconds = { scan: 0, busy: 0, pin: 60, choose: 30, done: 4, problem: 8 }[view.at];
+    const seconds = { scan: 0, busy: 0, pin: 120, choose: 30, done: 4, problem: 8 }[view.at];
     if (!seconds) return;
     const timer = setTimeout(() => setView(newScan(view.at === "done" ? face.current : undefined)), seconds * 1000);
     return () => clearTimeout(timer);
@@ -120,8 +121,8 @@ export function Kiosk({ location }: { location: string }) {
               else setView({ at: "problem", text: PROBLEMS[result.error] });
             }}
           />}
-          <button className="btn plain" onClick={() => setView({ at: "pin" })}>Use my PIN instead</button>
-          <Link className="muted" style={{ textAlign: "center" }} href="/login">HR sign in</Link>
+          <button className="btn plain" onClick={() => setView({ at: "pin" })}>Can&apos;t scan? Approve with a PIN</button>
+          <Link className="muted" style={{ textAlign: "center" }} href="/login">Staff sign in</Link>
         </>
       )}
 
@@ -130,12 +131,18 @@ export function Kiosk({ location }: { location: string }) {
           e.preventDefault();
           const form = new FormData(e.currentTarget);
           face.current = undefined;
-          const result = await ask(identifyByPin(String(form.get("no")), String(form.get("pin"))));
-          setView("error" in result ? { at: "pin", error: PROBLEMS[result.error] } : { at: "choose", match: result });
+          const no = String(form.get("no"));
+          const reason = String(form.get("reason"));
+          const result = await ask(approveByPin(no, String(form.get("pin")), reason));
+          setView("error" in result ? { at: "pin", error: PROBLEMS[result.error], no, reason } : { at: "choose", match: result });
         }}>
-          <h1>Use my PIN</h1>
-          <label className="field">Employee number<input name="no" autoComplete="off" autoFocus required /></label>
-          <label className="field">PIN<input name="pin" type="password" inputMode="numeric" autoComplete="off" maxLength={6} required /></label>
+          <h1>Approve with a PIN</h1>
+          <p className="muted">For a manager, HR or super admin. Create the PIN on your own phone, under My profile.</p>
+          <label className="field">Employee number<input name="no" defaultValue={view.no} autoComplete="off" required /></label>
+          <label className="field">Why is a PIN needed?
+            <textarea name="reason" defaultValue={view.reason} rows={3} maxLength={500} required />
+          </label>
+          <label className="field">Your PIN<input name="pin" type="password" inputMode="numeric" autoComplete="off" maxLength={7} required /></label>
           {view.error && <p className="error" role="alert">{view.error}</p>}
           <button className="btn">Continue</button>
           <button className="btn plain" type="button" onClick={home}>Cancel</button>
@@ -170,7 +177,7 @@ export function Kiosk({ location }: { location: string }) {
         <section className="card">
           <p className="error" role="alert">{view.text}</p>
           <button className="btn" onClick={home}>OK</button>
-          <button className="btn plain" onClick={() => setView({ at: "pin" })}>Use my PIN instead</button>
+          <button className="btn plain" onClick={() => setView({ at: "pin" })}>Can&apos;t scan? Approve with a PIN</button>
         </section>
       )}
     </main>

@@ -10,7 +10,7 @@ export type Match = {
   lastAt: string | null;
   suggest: "in" | "out";
 };
-export type KioskError = { error: "device" | "unknown" | "pin" | "locked" | "expired" | "duplicate" | "server"; at?: string };
+export type KioskError = { error: "device" | "unknown" | "pin" | "employee" | "locked" | "expired" | "duplicate" | "server"; at?: string };
 
 async function call<T>(name: string, args: Record<string, unknown>): Promise<T | KioskError> {
   const token = (await cookies()).get(KIOSK_COOKIE)?.value;
@@ -27,8 +27,8 @@ export async function identify(samples: FaceSample[]) {
   return call<Match>("kiosk_identify", { p_model: FACE_MODEL, p_samples: samples });
 }
 
-export async function identifyByPin(employeeNo: string, pin: string) {
-  return call<Match>("kiosk_pin", { p_employee_no: employeeNo, p_pin: pin });
+export async function approveByPin(employeeNo: string, pin: string, reason: string) {
+  return call<Match>("kiosk_override", { p_employee_no: employeeNo, p_pin: pin.replace(/\s/g, ""), p_reason: reason });
 }
 
 export async function record(scanId: string, kind: "in" | "out") {

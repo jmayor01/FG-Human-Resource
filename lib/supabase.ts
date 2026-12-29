@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { isHr, type Staff } from "./roles";
 
 /** Holds the token of a device that HR has set up for attendance. */
 export const KIOSK_COOKIE = "kiosk";
@@ -30,14 +31,23 @@ export async function createClient() {
   );
 }
 
-/** Returns a database client, or sends anyone who is not HR away. */
-export async function requireHr() {
+/** Returns the signed-in staff member, or sends anyone else away. */
+export async function requireStaff({ allowTemporaryPassword = false } = {}) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect(await signedOutPath());
-  const { data: hr, error } = await supabase
-    .from("hr_users").select("user_id").eq("user_id", data.user.id).maybeSingle();
+  const { data: staff, error } = await supabase
+    .from("staff").select("user_id, full_name, role, must_change_password")
+    .eq("user_id", data.user.id).is("disabled_at", null).maybeSingle<Staff>();
   if (error) throw error;
-  if (!hr) redirect("/no-access");
-  return supabase;
+  if (!staff) redirect("/no-access");
+  if (staff.must_change_password && !allowTemporaryPassword) redirect("/profile");
+  return { supabase, staff, email: data.user.email! };
+}
+
+/** For what only HR and super admins may do. */
+export async function requireHr() {
+  const session = await requireStaff();
+  if (!isHr(session.staff.role)) redirect("/");
+  return session;
 }

@@ -16,7 +16,7 @@ export default async function KioskPage() {
       <main className="narrow">
         <h1>This device isn&apos;t set up</h1>
         <p>Someone from HR needs to sign in and choose its location under Devices.</p>
-        <Link className="btn" href="/login">HR sign in</Link>
+        <Link className="btn" href="/login">Staff sign in</Link>
       </main>
     );
   }

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { KIOSK_COOKIE, requireHr } from "@/lib/supabase";
 
 export async function setUpDevice(_: string | null, form: FormData): Promise<string | null> {
-  const supabase = await requireHr();
+  const { supabase } = await requireHr();
   const name = String(form.get("name") ?? "").trim();
   const location_id = String(form.get("location_id") ?? "");
   if (!name || !location_id) return "Enter a name and choose a location.";
@@ -25,7 +25,7 @@ export async function setUpDevice(_: string | null, form: FormData): Promise<str
 }
 
 export async function disconnectDevice(id: string): Promise<string | null> {
-  const supabase = await requireHr();
+  const { supabase } = await requireHr();
   const { error } = await supabase.from("kiosks").update({ revoked_at: new Date().toISOString() }).eq("id", id);
   if (error) return "Couldn't disconnect the device. Please try again.";
   revalidatePath("/devices");

@@ -4,7 +4,7 @@ import { distance, faceProblem, loadFaceReader, MATCH_DISTANCE, type FaceSample,
 
 export type ScanStep = "front" | "side" | "otherSide" | "left" | "right";
 
-/** Registration: HR is present, so either side may come first. */
+/** Registration: staff are present, so either side may come first. */
 export const REGISTER_STEPS: ScanStep[] = ["front", "side", "otherSide", "front"];
 
 /**
