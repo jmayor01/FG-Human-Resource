@@ -53,7 +53,7 @@ const total = (rows: { amount: number | null }[]) => rows.reduce((sum, r) => sum
 export function buildSlip(person: Person, range: Range, shifts: Shift[], types: string[], entries: Entries): Slip {
   const paid = shifts.filter((s) => s.pay !== undefined);
   type Part = (s: Shift) => number;
-  const all: Part = (s) => s.minutes!, overtime: Part = (s) => s.overtime, normal: Part = (s) => s.minutes! - s.overtime;
+  const all: Part = (s) => s.minutes! - s.unpaid, overtime: Part = (s) => s.overtime, normal: Part = (s) => all(s) - s.overtime;
   const minutes = (list: Shift[], part: Part, kind?: Kind) => list.reduce((sum, s) => sum + (kind && s.rate!.kind !== kind ? 0 : part(s)), 0);
   const row = (name: string, list: Shift[], part = normal, pay: Part = (s) => s.pay! - s.overtimePay!) => ({
     name, training: some(minutes(list, part, "training")), basic: some(minutes(list, part, "basic")),

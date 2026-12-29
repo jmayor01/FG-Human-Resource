@@ -20,7 +20,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const link = (range: Range, withPay = pay) => `from=${range.from}&to=${range.to}${withPay ? "&pay=1" : ""}${store ? `&store=${store.id}` : ""}`;
   const totals = await getReport(supabase, from, to, pay, store?.name);
   const problems = totals.reduce((sum, t) => sum + t.problems, 0);
-  const sum = (key: "minutes" | "pay" | "holidayPay" | "overtimePay" | "noWage") => totals.reduce((total, t) => total + t[key], 0);
+  const sum = (key: "minutes" | "pay" | "holidayPay" | "overtimePay" | "noWage" | "unpaid") => totals.reduce((total, t) => total + t[key], 0);
   // A shift past midnight ends on another date.
   const out = (s: Shift) => s.timeOut && (
     <>{manilaClock(s.timeOut)}{manilaDate(new Date(s.timeOut)) !== s.day && <><br /><span className="muted">next day</span></>}</>
@@ -53,7 +53,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <section className="card">
               <div>
                 <span className="muted">{store ? `Pay for work at ${store.name}` : "Pay for everyone"}</span><br />
-                <strong className="money">{peso(sum("pay"))}</strong> <span className="muted">for {hours(sum("minutes") - sum("noWage"))}</span>
+                <strong className="money">{peso(sum("pay"))}</strong> <span className="muted">for {hours(sum("minutes") - sum("noWage") - sum("unpaid"))}</span>
               </div>
               {sum("holidayPay") > 0 && <p>Includes <strong>{peso(sum("holidayPay"))}</strong> extra for holidays.</p>}
               {sum("overtimePay") > 0 && <p>Includes <strong>{peso(sum("overtimePay"))}</strong> for overtime.</p>}
@@ -111,7 +111,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                         </tr>
                       ))}
                     </tbody>
-                    <tfoot><tr><td colSpan={3}>Total{t.holidayPay > 0 && <><br /><span className="muted">{peso(t.holidayPay)} is holiday extra</span></>}{t.overtimePay > 0 && <><br /><span className="muted">{peso(t.overtimePay)} is for overtime</span></>}</td><td className="num">{hours(t.minutes)}{pay && <><br />{peso(t.pay)}</>}</td></tr></tfoot>
+                    <tfoot><tr><td colSpan={3}>Total{t.holidayPay > 0 && <><br /><span className="muted">{peso(t.holidayPay)} is holiday extra</span></>}{t.overtimePay > 0 && <><br /><span className="muted">{peso(t.overtimePay)} is for overtime</span></>}{t.unpaid > 0 && <><br /><span className="muted">{hours(t.unpaid)} past a full hour, not paid</span></>}</td><td className="num">{hours(t.minutes)}{pay && <><br />{peso(t.pay)}</>}</td></tr></tfoot>
                   </table>
                   {pay && <p className="noprint"><Link href={`/employees/${t.id}`}>Wage and benefits</Link></p>}
                 </details>
@@ -119,7 +119,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             ))}
           </ul>
           <p className="muted">Hours run from each time in to its time out. Breaks count as work unless the employee times out for them.
-            Overtime is the time after 9 hours in a day, with a 1 hour break in it.
+            Overtime is each full hour after 9 hours in a day, with a 1 hour break in it. Minutes past the last full hour are not paid.
             {store && " A shift belongs to the store where it started. Hours at other stores are not in this report."}</p>
           </div>
           </div>
