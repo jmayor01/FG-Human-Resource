@@ -13,7 +13,7 @@ function nextNumber(used: string[]) {
 export default async function NewEmployeePage() {
   const { supabase } = await requireStaff();
   const [locations, employees] = await Promise.all([
-    supabase.from("locations").select("id, name").order("name"),
+    supabase.from("locations").select("id, name").is("deleted_at", null).order("name"),
     supabase.from("employees").select("employee_no"),
   ]);
   const error = locations.error ?? employees.error;

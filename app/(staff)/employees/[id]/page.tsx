@@ -18,7 +18,7 @@ export default async function EmployeePage({ params, searchParams }: Props) {
     supabase.from("employees")
       .select("id, employee_no, first_name, last_name, department, position, date_hired, location_id, status")
       .eq("id", id).maybeSingle(),
-    supabase.from("locations").select("id, name").order("name"),
+    supabase.from("locations").select("id, name").is("deleted_at", null).order("name"),
     supabase.from("biometric_consents").select("id, signed_name, notice_version, consented_at, withdrawn_at")
       .eq("employee_id", id).order("consented_at", { ascending: false }),
   ]);

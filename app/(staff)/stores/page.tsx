@@ -2,13 +2,13 @@ import { cookies } from "next/headers";
 import { Disclosure } from "@/components/Disclosure";
 import { KIOSK_COOKIE, requireHr } from "@/lib/supabase";
 import { manilaTime } from "@/lib/time";
-import { AddStoreForm, DisconnectButton, UseHereButton } from "./StoreForms";
+import { AddStoreForm, DeleteStoreButton, DisconnectButton, UseHereButton } from "./StoreForms";
 
 export default async function StoresPage() {
   const { supabase } = await requireHr();
   const token = (await cookies()).get(KIOSK_COOKIE)?.value;
   const [stores, devices, here] = await Promise.all([
-    supabase.from("locations").select("id, name").order("name"),
+    supabase.from("locations").select("id, name").is("deleted_at", null).order("name"),
     supabase.from("kiosks").select("id, name, location_id, created_at, last_seen_at").is("revoked_at", null).order("created_at"),
     token ? supabase.rpc("kiosk_info", { p_token: token }) : null,
   ]);
@@ -46,6 +46,7 @@ export default async function StoresPage() {
               </div>
             ))}
             {!own.some((d) => d.id === here?.data?.id) && <UseHereButton id={store.id} store={store.name} />}
+            <DeleteStoreButton id={store.id} store={store.name} />
           </section>
         );
       })}
