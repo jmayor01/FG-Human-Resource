@@ -2,13 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeleteFaceButton } from "@/components/DeleteFaceButton";
 import { EmployeeForm } from "@/components/EmployeeForm";
-import { Shell } from "@/components/Shell";
 import { manilaTime } from "@/lib/time";
 import { requireStaff } from "@/lib/supabase";
 
 export default async function EmployeePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase, staff } = await requireStaff();
+  const { supabase } = await requireStaff();
   const [employee, locations, consents] = await Promise.all([
     supabase.from("employees")
       .select("id, employee_no, first_name, last_name, department, position, date_hired, location_id, status")
@@ -25,7 +24,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
   const active = consents.data!.find((c) => !c.withdrawn_at);
 
   return (
-    <Shell staff={staff}>
+    <>
       <h1>{e.first_name} {e.last_name}</h1>
       <section className="card">
         <div className="row between">
@@ -53,6 +52,6 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
       </section>
       <h2>Details</h2>
       <EmployeeForm id={e.id} locations={locations.data!} initial={e} />
-    </Shell>
+    </>
   );
 }

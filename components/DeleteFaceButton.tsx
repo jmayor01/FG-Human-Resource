@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { withdrawConsent } from "@/app/employees/actions";
+import { withdrawConsent } from "@/app/(staff)/employees/actions";
 
 export function DeleteFaceButton({ employeeId }: { employeeId: string }) {
   const [error, setError] = useState<string | null>(null);

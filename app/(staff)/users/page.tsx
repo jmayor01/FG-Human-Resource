@@ -1,4 +1,3 @@
-import { Shell } from "@/components/Shell";
 import { canCreate, ROLE_NAME, type Role } from "@/lib/roles";
 import { requireHr } from "@/lib/supabase";
 import { CreateUserForm, UserButtons } from "./UserForms";
@@ -11,7 +10,7 @@ export default async function UsersPage() {
   if (error) throw error;
   const roles = canCreate(staff.role);
   return (
-    <Shell staff={staff}>
+    <>
       <h1>Users</h1>
       <p className="muted">People who can sign in. Employees who only record attendance don&apos;t need a user.</p>
       <ul className="list">
@@ -31,6 +30,6 @@ export default async function UsersPage() {
         })}
       </ul>
       <CreateUserForm roles={roles} />
-    </Shell>
+    </>
   );
 }

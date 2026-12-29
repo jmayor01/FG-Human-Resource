@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { saveEmployee } from "@/app/employees/actions";
+import { saveEmployee } from "@/app/(staff)/employees/actions";
 
 type Props = {
   id?: string;

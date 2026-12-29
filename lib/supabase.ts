@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { isHr, type Staff } from "./roles";
 
 /** Holds the token of a device that HR has set up for attendance. */
@@ -31,18 +32,28 @@ export async function createClient() {
   );
 }
 
-/** Returns the signed-in staff member, or sends anyone else away. */
-export async function requireStaff({ allowTemporaryPassword = false } = {}) {
+/** Looks up who is signed in, once per page even when the layout and the page both ask. */
+const getSession = cache(async () => {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) redirect(await signedOutPath());
-  const { data: staff, error } = await supabase
-    .from("staff").select("user_id, full_name, role, must_change_password")
-    .eq("user_id", data.user.id).is("disabled_at", null).maybeSingle<Staff>();
+  const { data } = await supabase.auth.getClaims();
+  if (!data) redirect(await signedOutPath());
+  // Asked together to save a trip. getUser() also notices a login that was ended elsewhere.
+  const [{ data: auth }, { data: staff, error }] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase.from("staff").select("user_id, full_name, role, must_change_password")
+      .eq("user_id", data.claims.sub).is("disabled_at", null).maybeSingle<Staff>(),
+  ]);
+  if (!auth.user) redirect(await signedOutPath());
   if (error) throw error;
   if (!staff) redirect("/no-access");
-  if (staff.must_change_password && !allowTemporaryPassword) redirect("/profile");
-  return { supabase, staff, email: data.user.email! };
+  return { supabase, staff, email: auth.user.email! };
+});
+
+/** Returns the signed-in staff member, or sends anyone else away. */
+export async function requireStaff({ allowTemporaryPassword = false } = {}) {
+  const session = await getSession();
+  if (session.staff.must_change_password && !allowTemporaryPassword) redirect("/profile");
+  return session;
 }
 
 /** For what only HR and super admins may do. */

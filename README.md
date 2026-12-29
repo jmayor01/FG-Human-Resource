@@ -51,6 +51,9 @@ the setup after 400 days at most, or when its site data is cleared.
 
 4. Import this repository in Vercel and set the three variables in `.env.example`.
 
+`vercel.json` runs the app in Singapore, next to the database. If the database is ever in another
+region, change it to match, or every tap becomes slow.
+
 To run locally, copy `.env.example` to `.env.local`, fill it in, then `npm install` and `npm run dev`.
 Cameras only work on `https` addresses or `localhost`.
 

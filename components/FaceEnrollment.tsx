@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { enrollFace } from "@/app/employees/actions";
+import { enrollFace } from "@/app/(staff)/employees/actions";
 import { CONSENT_NOTICE } from "@/lib/consent";
 import type { FaceSample } from "@/lib/face";
 import { FaceCapture, REGISTER_STEPS } from "./FaceCapture";

@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { Shell } from "@/components/Shell";
+import { Tapped } from "@/components/Tapped";
 import { requireStaff } from "@/lib/supabase";
 
 export default async function EmployeesPage() {
-  const { supabase, staff } = await requireStaff();
+  const { supabase } = await requireStaff();
   const { data, error } = await supabase
     .from("employees")
     .select("id, employee_no, first_name, last_name, status, locations(name), face_templates(id)")
@@ -11,10 +11,10 @@ export default async function EmployeesPage() {
   if (error) throw error;
 
   return (
-    <Shell staff={staff}>
+    <>
       <div className="row between">
         <h1>Employees</h1>
-        <Link className="btn" href="/employees/new">Register employee</Link>
+        <Link className="btn" href="/employees/new">Register employee<Tapped /></Link>
       </div>
       {data.length === 0 ? (
         <p className="card">No employees yet. Register your first employee to get started.</p>
@@ -24,7 +24,7 @@ export default async function EmployeesPage() {
             <li key={e.id}>
               <Link href={`/employees/${e.id}`}>
                 <span>
-                  <strong>{e.last_name}, {e.first_name}</strong><br />
+                  <strong>{e.last_name}, {e.first_name}</strong><Tapped /><br />
                   <span className="muted">
                     {[e.employee_no, (e.locations as unknown as { name: string } | null)?.name].filter(Boolean).join(" · ")}
                   </span>
@@ -37,6 +37,6 @@ export default async function EmployeesPage() {
           ))}
         </ul>
       )}
-    </Shell>
+    </>
   );
 }

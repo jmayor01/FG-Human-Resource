@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-/** Keeps the login session fresh. Access itself is checked by requireHr() and the database. */
+/** Keeps the login session fresh. Access itself is checked by requireStaff() and the database. */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
@@ -19,7 +19,8 @@ export async function proxy(request: NextRequest) {
       },
     },
   );
-  await supabase.auth.getUser();
+  // Checks the login here instead of asking Supabase, because this runs on every request.
+  await supabase.auth.getClaims();
   return response;
 }
 

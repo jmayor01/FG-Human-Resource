@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { Shell } from "@/components/Shell";
 import { requireHr } from "@/lib/supabase";
 import { manilaTime } from "@/lib/time";
 import { DisconnectButton, SetUpForm } from "./DeviceForms";
 
 export default async function DevicesPage() {
-  const { supabase, staff } = await requireHr();
+  const { supabase } = await requireHr();
   const [devices, locations] = await Promise.all([
     supabase.from("kiosks").select("id, name, last_seen_at, locations(name)").is("revoked_at", null).order("created_at"),
     supabase.from("locations").select("id, name").order("name"),
@@ -13,7 +12,7 @@ export default async function DevicesPage() {
   const error = devices.error ?? locations.error;
   if (error) throw error;
   return (
-    <Shell staff={staff}>
+    <>
       <h1>Devices</h1>
       {devices.data!.length > 0 && (
         <ul className="list">
@@ -33,6 +32,6 @@ export default async function DevicesPage() {
       {locations.data!.length > 0
         ? <SetUpForm locations={locations.data!} />
         : <p className="card"><span><Link href="/locations">Add your locations</Link> before setting up a device.</span></p>}
-    </Shell>
+    </>
   );
 }

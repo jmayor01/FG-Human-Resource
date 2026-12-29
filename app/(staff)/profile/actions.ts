@@ -1,7 +1,7 @@
 "use server";
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
-import type { FormResult } from "@/app/employees/actions";
+import type { FormResult } from "@/app/(staff)/employees/actions";
 import { authAdmin } from "@/lib/admin";
 import { requireStaff } from "@/lib/supabase";
 

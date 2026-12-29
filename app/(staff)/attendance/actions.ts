@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import type { FormResult } from "@/app/employees/actions";
+import type { FormResult } from "@/app/(staff)/employees/actions";
 import { requireHr } from "@/lib/supabase";
 
 export async function addRecord(_: FormResult, form: FormData): Promise<FormResult> {

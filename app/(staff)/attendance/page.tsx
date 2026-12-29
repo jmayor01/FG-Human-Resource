@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Shell } from "@/components/Shell";
 import { isHr, ROLE_NAME, type Role } from "@/lib/roles";
 import { requireStaff } from "@/lib/supabase";
 import { addDays, manilaClock, manilaDate } from "@/lib/time";
@@ -38,7 +37,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const canCorrect = isHr(staff.role);
 
   return (
-    <Shell staff={staff}>
+    <>
       <h1>Attendance</h1>
       <form className="row">
         <Link className="btn plain" href={`/attendance?day=${addDays(day, -1)}`}>Previous day</Link>
@@ -69,6 +68,6 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       )}
       {canCorrect && <AddRecordForm key={day} day={day} locations={locations.data!}
         employees={employees.data!.map((e) => ({ id: e.id, name: `${e.last_name}, ${e.first_name}` }))} />}
-    </Shell>
+    </>
   );
 }

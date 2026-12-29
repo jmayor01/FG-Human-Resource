@@ -59,3 +59,6 @@ code { font-size: 1.15em; user-select: all; }
 .pin strong { font-size: 2.75rem; letter-spacing: .08em; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .notebox dl { display: block; }
 .notebox dd { margin: 0 0 .5rem; }
+a, button { touch-action: manipulation; }
+.btn:active, .list a:active, header.bar a:active, header.bar button:active { opacity: .6; }
+a:has(.tapped.on) { opacity: .6; }
