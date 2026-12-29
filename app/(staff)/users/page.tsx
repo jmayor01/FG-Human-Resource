@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { canCreate, ROLE_NAME, type Role } from "@/lib/roles";
 import { requireHr } from "@/lib/supabase";
 import { CreateUserForm, UserButtons } from "./UserForms";
@@ -12,7 +13,8 @@ export default async function UsersPage() {
   return (
     <>
       <h1>Users</h1>
-      <p className="muted">People who can sign in. Employees who only record attendance don&apos;t need a user.</p>
+      <p className="muted">People who can sign in. Employees who only record attendance don&apos;t need a user:
+        add them under <Link href="/">Employees</Link>.</p>
       <ul className="list">
         {data.map((u) => {
           const name = u.full_name || ROLE_NAME[u.role];

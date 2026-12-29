@@ -8,6 +8,7 @@ export function Shell({ staff, children }: { staff: Staff; children: React.React
     <>
       <header className="bar">
         <Link href="/"><strong>FG Human Resource</strong><Tapped /></Link>
+        <Link href="/">Employees<Tapped /></Link>
         <Link href="/attendance">Attendance<Tapped /></Link>
         <Link href="/reports">Reports<Tapped /></Link>
         {isHr(staff.role) && (
