@@ -15,7 +15,7 @@ time in / time out by face or approval PIN, attendance list with corrections.
 | Register employees and faces | yes | yes | yes |
 | Create an approval PIN | yes | yes | yes |
 | See attendance | yes | yes | yes |
-| Correct attendance, locations, devices | yes | yes | - |
+| Correct attendance, stores, devices | yes | yes | - |
 
 The database enforces these (`private.can_manage`, `private.is_hr`, `private.is_staff`).
 New users get a temporary password that they must change. Users are turned off, not deleted.
@@ -27,13 +27,15 @@ PIN entry on that device for 15 minutes.
 
 ## Attendance
 
-HR opens **Devices** on a phone or tablet and chooses its location. That signs HR
-out and leaves only the scan screen, until HR disconnects it. The browser forgets
+HR opens **Stores** on a phone or tablet and taps **Use this phone here**. That signs HR
+out, and from then on the app opens on the scan screen, until HR disconnects it.
+Opening the scan screen also signs out any staff member who forgot to. The browser forgets
 the setup after 400 days at most, or when its site data is cleared.
 
 - The time comes from the server and the location from the device's setup.
-- Each scan asks for two head turns in a random order. This stops photos and makes
-  recorded videos unlikely to work, but does not make cheating impossible.
+- The name appears as soon as the face is recognised. One head turn, to a random side,
+  must follow before time in or time out. This stops a plain photo, but does not make
+  cheating impossible.
 - Matching limits are in `kiosk_identify`. Check them with real staff before payroll use.
 - Records are never edited or deleted. HR cancels one, with a reason, and adds another.
 

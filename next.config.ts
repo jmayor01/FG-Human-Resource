@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
+  async redirects() {
+    return ["/locations", "/devices"].map((source) => ({ source, destination: "/stores", permanent: false }));
+  },
   async headers() {
     return [
       {

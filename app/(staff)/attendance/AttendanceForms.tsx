@@ -22,9 +22,9 @@ export function AddRecordForm({ employees, locations, day }: { employees: Option
         <label className="field">Date and time
           <input name="at" type="datetime-local" defaultValue={`${day}T08:00`} required />
         </label>
-        <label className="field">Location
+        <label className="field">Store
           <select name="location_id" required defaultValue="">
-            <option value="">Choose a location</option>
+            <option value="">Choose a store</option>
             {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
         </label>

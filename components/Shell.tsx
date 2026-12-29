@@ -11,8 +11,7 @@ export function Shell({ staff, children }: { staff: Staff; children: React.React
         <Link href="/attendance">Attendance<Tapped /></Link>
         {isHr(staff.role) && (
           <>
-            <Link href="/locations">Locations<Tapped /></Link>
-            <Link href="/devices">Devices<Tapped /></Link>
+            <Link href="/stores">Stores<Tapped /></Link>
             <Link href="/users">Users<Tapped /></Link>
           </>
         )}

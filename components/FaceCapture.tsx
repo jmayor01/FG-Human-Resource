@@ -8,12 +8,12 @@ export type ScanStep = "front" | "side" | "otherSide" | "left" | "right";
 export const REGISTER_STEPS: ScanStep[] = ["front", "side", "otherSide", "front"];
 
 /**
- * Attendance: the turns are chosen at random and a wrong turn ends the scan,
- * so a photo or a recorded video is unlikely to follow them.
+ * Attendance: one turn, to a random side. A plain photo can't follow it, and a
+ * wrong turn ends the scan. Both sides of the check are read twice.
  */
 export function randomSteps(): ScanStep[] {
-  const turn = (): ScanStep => (crypto.getRandomValues(new Uint8Array(1))[0] % 2 ? "left" : "right");
-  return ["front", turn(), "front", turn(), "front"];
+  const turn = crypto.getRandomValues(new Uint8Array(1))[0] % 2 ? "left" : "right";
+  return ["front", "front", turn, turn];
 }
 
 const PROMPTS: Record<ScanStep, string> = {
@@ -43,16 +43,18 @@ type Props = {
   onDone: (samples: FaceSample[]) => void;
   /** Given for attendance: the camera stays on and a scan starts when someone steps up. */
   live?: {
+    /** Looks up the name once the front views are read, before the head turn. */
+    recognise: (front: FaceSample[]) => Promise<{ name: string } | { retry: string } | { fail: string }>;
     /** A wrong turn, a different face, or too slow. */
     onFail: (reason: string) => void;
     /** They walked away before finishing. */
     onLeave: () => void;
-    /** The person who just finished, skipped until they step away. */
-    skip?: number[];
+    /** Every view of the person who just finished, who is skipped until they step away. */
+    skip?: number[][];
   };
 };
 
-const LIVE_SECONDS = 30;
+const LIVE_SECONDS = 20;
 
 /** Guided face scan. The steps and callbacks are read once, when the scan starts. */
 export function FaceCapture(props: Props) {
@@ -64,6 +66,7 @@ export function FaceCapture(props: Props) {
   const [hint, setHint] = useState<string | null>("Starting the camera…");
   const [error, setError] = useState<string | null>(null);
   const [box, setBox] = useState<Reading | null>(null);
+  const [name, setName] = useState<string | null>(null);
   const [ratio, setRatio] = useState(4 / 3);
   const live = !!latest.current.live;
 
@@ -111,7 +114,7 @@ export function FaceCapture(props: Props) {
             skip = undefined;
           }
           if (skip && faces.length) {
-            if (distance(skip, faces[0].embedding) <= MATCH_DISTANCE) {
+            if (skip.some((view) => distance(view, faces[0].embedding) <= MATCH_DISTANCE)) {
               setHint("All done. Next person, please step up");
               await new Promise((resolve) => setTimeout(resolve, 300));
               continue;
@@ -151,7 +154,22 @@ export function FaceCapture(props: Props) {
               if (want === "side") firstSide = side;
               samples = [...samples, { pose: want === "front" ? "front" : "side", embedding }];
               if (samples.length === steps.length) return onDone(samples);
-              if (live && samples.length === 1) deadline = performance.now() + LIVE_SECONDS * 1000;
+              if (live && want === "front" && steps[samples.length] !== "front") {
+                setHint("Checking…");
+                const found = await live.recognise(samples);
+                if (stopped) return;
+                if ("fail" in found) return live.onFail(found.fail);
+                if ("retry" in found) {
+                  // Keeps looking, in case they come closer or someone else steps up.
+                  samples = [];
+                  setHint(found.retry);
+                  setStep(0);
+                  await new Promise((resolve) => setTimeout(resolve, 1500));
+                  continue;
+                }
+                setName(found.name);
+                deadline = performance.now() + LIVE_SECONDS * 1000;
+              }
             }
             setStep(samples.length);
           }
@@ -178,7 +196,7 @@ export function FaceCapture(props: Props) {
   // An attendance device has nobody watching it, so it recovers by itself.
   useEffect(() => {
     if (!error || !live) return;
-    const timer = setTimeout(() => { setError(null); setStep(0); setAttempt((n) => n + 1); }, 10_000);
+    const timer = setTimeout(() => { setError(null); setStep(0); setName(null); setAttempt((n) => n + 1); }, 10_000);
     return () => clearTimeout(timer);
   }, [error, live]);
 
@@ -195,6 +213,7 @@ export function FaceCapture(props: Props) {
 
   return (
     <section className="card">
+      {name && <h1>{name}</h1>}
       <p className="prompt" aria-live="polite">{PROMPTS[steps[step]]}</p>
       <div className="camera" style={{ aspectRatio: ratio, width: `min(100%, ${65 * ratio}vh)` }}>
         <video ref={videoRef} playsInline muted />

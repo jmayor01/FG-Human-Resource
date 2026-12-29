@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { approveByPin, identify, record, type KioskError, type Match } from "@/app/kiosk/actions";
+import { approveByPin, identify, lockDevice, recognise, record, type KioskError, type Match } from "@/app/kiosk/actions";
 import { manilaClock, manilaTime } from "@/lib/time";
 import { FaceCapture, randomSteps, type ScanStep } from "./FaceCapture";
 
 type View =
-  | { at: "scan"; id: number; steps: ScanStep[]; skip?: number[] }
+  | { at: "scan"; id: number; steps: ScanStep[]; skip?: number[][] }
   | { at: "pin"; error?: string; no?: string; reason?: string }
   | { at: "busy" }
   | { at: "choose"; match: Match }
@@ -27,17 +27,17 @@ const PROBLEMS: Record<KioskError["error"], string> = {
 const MAX_FAILS = 3;
 const PAUSE_MS = 30_000;
 let scanCount = 0;
-/** Every scan gets new random turns. */
-const newScan = (skip?: number[]): View => ({ at: "scan", id: ++scanCount, steps: randomSteps(), skip });
+/** Every scan gets a new random turn. */
+const newScan = (skip?: number[][]): View => ({ at: "scan", id: ++scanCount, steps: randomSteps(), skip });
 const LABEL = { in: "Time in", out: "Time out" };
 
-export function Kiosk({ location }: { location: string }) {
+export function Kiosk({ location, staffSignedIn }: { location: string; staffSignedIn: boolean }) {
   const [view, setView] = useState<View>({ at: "busy" });
   const [now, setNow] = useState<Date | null>(null);
   const [pausedUntil, setPausedUntil] = useState(0);
   const fails = useRef(0);
   /** The face now being served, so it isn't scanned again straight after. */
-  const face = useRef<number[]>(undefined);
+  const face = useRef<number[][]>(undefined);
 
   useEffect(() => {
     setView(newScan());
@@ -45,6 +45,11 @@ export function Kiosk({ location }: { location: string }) {
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
+
+  // Anyone can use this screen, so staff don't stay signed in behind it.
+  useEffect(() => {
+    if (staffSignedIn) lockDevice().catch(console.error);
+  }, [staffSignedIn]);
 
   // Keeps the screen on. The browser drops this whenever the page is hidden.
   useEffect(() => {
@@ -110,9 +115,18 @@ export function Kiosk({ location }: { location: string }) {
           ) : <FaceCapture
             key={view.id}
             steps={view.steps}
-            live={{ onFail: scanFailed, onLeave: home, skip: view.skip }}
+            live={{
+              recognise: async (front) => {
+                const result = await recognise(front).catch(() => ({ error: "server" as const }));
+                if (!("error" in result)) return result;
+                return result.error === "unknown"
+                  ? { retry: "We don't recognise you yet. Come closer and face the light." }
+                  : { fail: PROBLEMS[result.error] };
+              },
+              onFail: scanFailed, onLeave: home, skip: view.skip,
+            }}
             onDone={async (samples) => {
-              face.current = samples[0].embedding;
+              face.current = samples.map((s) => s.embedding);
               const result = await ask(identify(samples));
               if (!("error" in result)) {
                 fails.current = 0;
