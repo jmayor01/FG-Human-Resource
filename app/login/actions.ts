@@ -1,0 +1,23 @@
+"use server";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase";
+
+export async function signIn(_: string | null, form: FormData): Promise<string | null> {
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({
+    email: String(form.get("email") ?? ""),
+    password: String(form.get("password") ?? ""),
+  });
+  if (error) {
+    return error.code === "invalid_credentials"
+      ? "That email and password don't match. Please try again."
+      : "Couldn't sign in right now. Please try again in a few minutes.";
+  }
+  redirect("/");
+}
+
+export async function signOut() {
+  const supabase = await createClient();
+  await supabase.auth.signOut({ scope: "local" });
+  redirect("/login");
+}

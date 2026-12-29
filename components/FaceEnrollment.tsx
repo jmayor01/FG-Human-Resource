@@ -1,0 +1,63 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { enrollFace } from "@/app/employees/actions";
+import { CONSENT_NOTICE } from "@/lib/consent";
+import type { FaceSample } from "@/lib/face";
+import { FaceCapture } from "./FaceCapture";
+
+export function FaceEnrollment({ employeeId }: { employeeId: string }) {
+  const [signedName, setSignedName] = useState("");
+  const [agreed, setAgreed] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [samples, setSamples] = useState<FaceSample[] | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    if (!samples) return;
+    setSaving(true);
+    setError(null);
+    try {
+      // On success the server sends the browser to the employee page.
+      setError((await enrollFace(employeeId, signedName, samples)) ?? null);
+    } catch {
+      setError("Couldn't reach the server. Check the connection and try again.");
+    }
+    setSaving(false);
+  }
+
+  if (samples) {
+    return (
+      <section className="card">
+        <h2>Face scan complete</h2>
+        <p>Save it to finish registering {signedName.trim()}.</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="row">
+          <button className="btn" disabled={saving} onClick={save}>{saving ? "Saving…" : "Save face"}</button>
+          <button className="btn plain" disabled={saving} onClick={() => { setSamples(null); setError(null); }}>Scan again</button>
+        </div>
+      </section>
+    );
+  }
+
+  if (scanning) return <FaceCapture onDone={setSamples} />;
+
+  return (
+    <form className="card" onSubmit={(e) => { e.preventDefault(); setScanning(true); }}>
+      <h2>Please hand the tablet to the employee</h2>
+      <ul className="notice">{CONSENT_NOTICE.map((line) => <li key={line}>{line}</li>)}</ul>
+      <label className="check">
+        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} required />
+        <span>I have read this and I agree to my face being used for attendance.</span>
+      </label>
+      <label className="field">Type your full name to sign
+        <input value={signedName} onChange={(e) => setSignedName(e.target.value)} maxLength={200} autoComplete="off" required />
+      </label>
+      <div className="row">
+        <button className="btn" disabled={!agreed || !signedName.trim()}>Agree and start face scan</button>
+        <Link className="btn plain" href={`/employees/${employeeId}`}>I don&apos;t agree</Link>
+      </div>
+    </form>
+  );
+}

@@ -1,0 +1,15 @@
+import Link from "next/link";
+import { signOut } from "@/app/login/actions";
+
+export function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <header className="bar">
+        <Link href="/"><strong>FG Human Resource</strong></Link>
+        <Link href="/locations">Locations</Link>
+        <form action={signOut}><button>Sign out</button></form>
+      </header>
+      <main>{children}</main>
+    </>
+  );
+}
