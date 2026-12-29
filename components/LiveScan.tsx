@@ -15,8 +15,6 @@ const LOST_MS = 400;
 type Props = {
   /** Set once the person is identified. The camera then only checks that they are still there. */
   name?: string;
-  /** Every view of the person who just finished, who is skipped until they step away. */
-  skip?: number[][];
   /** Called with a live person's face. Returns what to say if they weren't recognised. */
   onPerson: (samples: FaceSample[]) => Promise<string | null>;
   /** The identified person walked away. */
@@ -65,7 +63,6 @@ export function LiveScan(props: Props) {
       await readFaces(video);
       if (stopped) return;
 
-      let skip = latest.current.skip;
       let last: Sight | undefined;
       let shots: Shot[] = [];
       let blinked = blinkWatcher();
@@ -104,7 +101,6 @@ export function LiveScan(props: Props) {
           if (last && performance.now() - last.at < LOST_MS) continue;
           if (name) return latest.current.onLeave();
           last = undefined;
-          skip = undefined;
           startAgain();
           setMark(null);
           setPrompt("Look at the camera");
@@ -128,21 +124,9 @@ export function LiveScan(props: Props) {
           continue;
         }
 
-        if (skip) {
-          const numbers = await readNumbers(takeShot(face));
-          if (numbers && skip.every((view) => distance(view, numbers) > MATCH_DISTANCE)) skip = undefined;
-          else {
-            setMark({ box: face, colour: "", label: "" });
-            setPrompt("All done. Next person, please step up");
-            await pause(200);
-          }
-          startAgain();
-          continue;
-        }
-
         const waited = performance.now() - since;
         setMark(waited > DOUBT_MS
-          ? { box: face, colour: "bad", label: "Not a live person" }
+          ? { box: face, colour: "bad", label: "Waiting for blink" }
           : { box: face, colour: "", label: "Checking…" });
         setPrompt(waited > DOUBT_MS ? "Blink twice. Photos are not accepted." : "Look at the camera and blink twice");
 

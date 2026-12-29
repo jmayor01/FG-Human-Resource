@@ -6,7 +6,7 @@ import { manilaClock, manilaTime } from "@/lib/time";
 import { LiveScan } from "./LiveScan";
 
 type View =
-  | { at: "scan"; id: number; skip?: number[][] }
+  | { at: "scan"; id: number }
   | { at: "pin"; error?: string; no?: string; reason?: string }
   | { at: "busy" }
   | { at: "choose"; match: Match; id?: number }
@@ -24,14 +24,12 @@ const PROBLEMS: Record<KioskError["error"], string> = {
   server: "Couldn't reach the server. Nothing was recorded.",
 };
 let scanCount = 0;
-const newScan = (skip?: number[][]): View => ({ at: "scan", id: ++scanCount, skip });
+const newScan = (): View => ({ at: "scan", id: ++scanCount });
 const LABEL = { in: "Time in", out: "Time out" };
 
 export function Kiosk({ location, staffSignedIn }: { location: string; staffSignedIn: boolean }) {
   const [view, setView] = useState<View>({ at: "busy" });
   const [now, setNow] = useState<Date | null>(null);
-  /** The face now being served, so it isn't scanned again straight after. */
-  const face = useRef<number[][]>(undefined);
 
   useEffect(() => {
     setView(newScan());
@@ -59,7 +57,7 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
   useEffect(() => {
     const seconds = { scan: 0, busy: 0, pin: 120, choose: 30, done: 4, problem: 8 }[view.at];
     if (!seconds) return;
-    const timer = setTimeout(() => setView(newScan(view.at === "done" ? face.current : undefined)), seconds * 1000);
+    const timer = setTimeout(() => setView(newScan()), seconds * 1000);
     return () => clearTimeout(timer);
   }, [view]);
 
@@ -94,7 +92,6 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
         <LiveScan
           key={view.id}
           name={view.at === "choose" ? view.match.name : undefined}
-          skip={view.at === "scan" ? view.skip : undefined}
           onPerson={async (samples) => {
             const result = await identify(samples).catch(() => ({ error: "server" as const }));
             if ("error" in result) {
@@ -102,7 +99,6 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
               setView({ at: "problem", text: PROBLEMS[result.error] });
               return null;
             }
-            face.current = samples.map((s) => s.embedding);
             // Keeps the camera on, unless they pressed something else meanwhile.
             setView((v) => (v.at === "scan" ? { at: "choose", match: result, id: v.id } : v));
             return null;
@@ -121,7 +117,6 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
         <form className="card" onSubmit={async (e) => {
           e.preventDefault();
           const form = new FormData(e.currentTarget);
-          face.current = undefined;
           const no = String(form.get("no"));
           const reason = String(form.get("reason"));
           const result = await ask(approveByPin(no, String(form.get("pin")), reason));

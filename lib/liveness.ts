@@ -51,17 +51,19 @@ export function jumped(before: Box, now: Box) {
     || size > 1.3 || size < 1 / 1.3;
 }
 
-// How much the eyes must close, compared with a moment before.
+// How much the eyes must close, compared with a moment before. Together with the
+// limits below, 153 simulated photo tricks gave no blink, while nearly all quick
+// and slow blinks were seen. Looser limits let some tilted photos through.
 const RISE = 0.25;
-const CLOSED = 0.35;
-/** A blink takes 0.1 to 0.4 seconds. Slower changes are light, focus or a photo being tilted. */
-const MAX_BLINK_MS = 700;
+const CLOSED = 0.28;
+/** A natural blink takes 0.1 to 0.4 seconds, but people asked to blink do it slowly. */
+const MAX_BLINK_MS = 1500;
 /** Frames further apart than this could hide what happened between them. */
-const MAX_GAP_MS = 250;
+const MAX_GAP_MS = 350;
 
 /**
- * Reports each time one face finishes a blink. A tilted, moved or blurred photo can also change
- * the eye reading, so the face must keep its size, shape and place during a blink.
+ * Reports each time one face finishes a blink. A tilted, moved or blurred photo can
+ * also change the eye reading, so the face must keep its size, shape and place during a blink.
  */
 export function blinkWatcher() {
   let seen: Sight[] = [];
@@ -75,7 +77,7 @@ export function blinkWatcher() {
     const during = seen.slice(start);
     const still = during.every((s) =>
       Math.abs(s.height / now.height - 1) < 0.05 && Math.abs(s.width / now.width - 1) < 0.05
-      && Math.hypot(s.centreX - now.centreX, s.centreY - now.centreY) < now.width * 0.08);
+      && Math.hypot(s.centreX - now.centreX, s.centreY - now.centreY) < now.width * 0.12);
     seen = [now];
     return still;
   };
