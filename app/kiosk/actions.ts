@@ -14,6 +14,8 @@ export type Match = {
   wait: boolean;
   /** Their last time in never got a time out. */
   missedOut: boolean;
+  /** The other store where they are still timed in. */
+  openAt?: string | null;
 };
 export type KioskError = { error: "device" | "unknown" | "pin" | "employee" | "locked" | "expired" | "duplicate" | "server"; at?: string };
 
@@ -41,6 +43,7 @@ export async function approveByPin(employeeNo: string, pin: string, reason: stri
   return call<Match>("kiosk_override", { p_employee_no: employeeNo, p_pin: pin.replace(/\s/g, ""), p_reason: reason });
 }
 
-export async function record(scanId: string, kind: "in" | "out") {
+/** Moving times them out at the other store and in at this one. */
+export async function record(scanId: string, kind: "in" | "out" | "move") {
   return call<{ at: string; minutes: number | null }>("kiosk_record", { p_scan_id: scanId, p_kind: kind });
 }

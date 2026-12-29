@@ -12,7 +12,7 @@ type View =
   | { at: "busy" }
   // live: the camera saw them, and stays on for the next person.
   | { at: "choose"; match: Match; live?: boolean; saving?: boolean }
-  | { at: "done"; kind: "in" | "out"; text: string; detail: string; name: string; live?: boolean }
+  | { at: "done"; kind: "in" | "out"; text: string; detail: string; before?: string; name: string; live?: boolean }
   | { at: "problem"; text: string };
 
 const PROBLEMS: Record<KioskError["error"], string> = {
@@ -73,14 +73,17 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
     }
   }
 
-  async function choose(match: Match, kind: "in" | "out", live?: boolean) {
+  async function choose(match: Match, kind: "in" | "out" | "move", live?: boolean) {
     setView({ at: "choose", match, live, saving: true });
     const result = await record(match.scanId, kind).catch((): KioskError => ({ error: "server" }));
     if ("error" in result) {
       const at = result.at ? ` at ${manilaClock(result.at)}.` : "";
       return setView({ at: "problem", text: PROBLEMS[result.error] + at });
     }
-    setView({ at: "done", kind, text: `${LABEL[kind]} recorded`, detail: [match.name, manilaClock(result.at), result.minutes === null ? location : `${hours(result.minutes)} worked`].join(" · "), name: match.name, live });
+    const now = kind === "move" ? "in" : kind;
+    const detail = [match.name, manilaClock(result.at), result.minutes === null || kind === "move" ? location : `${hours(result.minutes)} worked`].join(" · ");
+    const before = kind === "move" ? `Timed out at ${match.openAt}, ${hours(result.minutes!)} worked.` : undefined;
+    setView({ at: "done", kind: now, text: `${LABEL[now]} recorded`, detail, before, name: match.name, live });
   }
 
   return (
@@ -151,14 +154,22 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
           <div>
             <h1>{view.match.name}</h1>
             <p className="muted">
-              {view.match.lastKind && view.match.lastAt
+              {view.match.openAt ? <>You are still timed in at <strong>{view.match.openAt}</strong> since {manilaClock(view.match.lastAt!)}.</>
+                : view.match.lastKind && view.match.lastAt
                 ? `Last: ${LABEL[view.match.lastKind].toLowerCase()}, ${manilaTime(view.match.lastAt)}`
                 : "Welcome! This is your first record."}
             </p>
           </div>
           {view.match.missedOut && <p className="error">You didn&apos;t time out last time. Please tell HR, so your hours can be corrected.</p>}
-          <button className={`btn big ${view.match.suggest}`} disabled={view.saving}
-            onClick={() => choose(view.match, view.match.suggest, view.live)}>{LABEL[view.match.suggest]}</button>
+          {view.match.openAt ? (
+            <>
+              <button className="btn big" disabled={view.saving} onClick={() => choose(view.match, "move", view.live)}>Time in at {location}</button>
+              <button className="btn plain" disabled={view.saving} onClick={() => choose(view.match, "out", view.live)}>Time out only</button>
+            </>
+          ) : (
+            <button className={`btn big ${view.match.suggest}`} disabled={view.saving}
+              onClick={() => choose(view.match, view.match.suggest, view.live)}>{LABEL[view.match.suggest]}</button>
+          )}
           <button className="linklike" disabled={view.saving} onClick={home}>That&apos;s not me</button>
         </section>
       )}
@@ -166,7 +177,7 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
       {view.at === "done" && (
         <section className={`card sheet done ${view.kind}`} role="status">
           <span className="tick"><Icon name="check" /></span>
-          <h1>{view.text}</h1><p>{view.detail}</p>
+          <h1>{view.text}</h1><p>{view.detail}</p>{view.before && <p>{view.before}</p>}
           <p>{view.kind === "in" ? "Have a good shift!" : "Thank you. Take care!"}</p>
         </section>
       )}

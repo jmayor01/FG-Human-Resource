@@ -42,6 +42,8 @@ the setup after 400 days at most, or when its site data is cleared.
 - Matching limits are in `kiosk_identify`. Check them with real staff before payroll use.
 - Time in and time out take turns; the server refuses anything else. A time in older than
   16 hours (`private.max_shift`) counts as a missed time out, and the next record is a time in.
+- Nobody can be timed in at two stores. Timing in at another store times them out at the first one
+  at the same moment, with "Moved to" as the reason.
 - For a minute after a record nothing more can be recorded, so someone who stays in front
   of the camera can't time out by accident.
 - Hours (`attendance_report`) run from each time in to its time out, in whole minutes, and

@@ -28,7 +28,7 @@ export default async function AttendancePage({ searchParams }: Props) {
     supabase.from("attendance")
       .select("id, employee_id, kind, happened_at, location_id, method, reason, voided_at, void_reason, authorized_by, created_by, voided_by, locations(name)")
       .gte("happened_at", `${day}T00:00:00+08:00`).lt("happened_at", `${addDays(day, 1)}T00:00:00+08:00`)
-      .order("happened_at").overrideTypes<Row[], { merge: false }>(),
+      .order("happened_at").order("created_at").overrideTypes<Row[], { merge: false }>(),
     // The day before too: a night shift that started then may still be going.
     getShifts(supabase, addDays(day, -1), day),
     supabase.from("employees").select("id, employee_no, first_name, last_name, status, location_id").order("last_name").order("first_name"),
