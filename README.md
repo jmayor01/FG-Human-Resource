@@ -33,10 +33,9 @@ Opening the scan screen also signs out any staff member who forgot to. The brows
 the setup after 400 days at most, or when its site data is cleared.
 
 - The time comes from the server and the location from the device's setup.
-- The name appears as soon as the face is recognised. One head turn, to a random side,
-  must follow before time in or time out. After a failed scan it asks for two. The turn is
-  followed frame by frame, so swapping one photo for another is refused. A video that
-  happens to turn the right way could still pass.
+- The person looks at the camera and blinks twice. No name shows until the blinks are seen,
+  so a photo is refused. The face is followed frame by frame, so it can't be swapped for a
+  photo in between. A video of someone blinking could still pass.
 - Matching limits are in `kiosk_identify`. Check them with real staff before payroll use.
 - Records are never edited or deleted. HR cancels one, with a reason, and adds another.
 

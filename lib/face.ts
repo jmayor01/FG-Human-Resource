@@ -10,18 +10,17 @@ export const EMBEDDING_SIZE = 128;
 export const MATCH_DISTANCE = 0.45;
 export type FaceSample = { pose: "front" | "side"; embedding: number[] };
 
-/** One face in one frame. Positions are fractions of the frame, 0 to 1. */
-export type Reading = {
-  centreX: number;
-  centreY: number;
-  width: number;
-  height: number;
+/** Where a face is. Positions are fractions of the frame, 0 to 1. */
+export type Box = { centreX: number; centreY: number; width: number; height: number };
+
+/** One face in one frame. */
+export type Reading = Box & {
   /** 0 facing the camera, towards 1 as they turn to their own left, -1 to their right. */
   turn: number;
   embedding: number[];
 };
 
-let loading: Promise<(video: HTMLVideoElement) => Promise<Reading[]>> | undefined;
+let loading: Promise<(picture: HTMLVideoElement | HTMLCanvasElement) => Promise<Reading[]>> | undefined;
 
 /** Loads the face library once, in the browser only, and returns a reader that lists the nearest face first. */
 export function loadFaceReader() {
@@ -34,8 +33,8 @@ export function loadFaceReader() {
       api.nets.faceRecognitionNet.loadFromUri("/face"),
     ]);
     const options = new api.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
-    return async (video: HTMLVideoElement) => {
-      const faces = await api.detectAllFaces(video, options).withFaceLandmarks().withFaceDescriptors();
+    return async (picture: HTMLVideoElement | HTMLCanvasElement) => {
+      const faces = await api.detectAllFaces(picture, options).withFaceLandmarks().withFaceDescriptors();
       return faces.map(({ detection, landmarks, descriptor }): Reading => {
         const { x, y, width, height } = detection.relativeBox;
         const points = landmarks.positions;
@@ -62,13 +61,13 @@ export function loadFaceReader() {
 export const distance = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - b[i]));
 
 /** Says what is wrong with the picture, or null when the face is usable. */
-export function faceProblem(faces: Reading[]): string | null {
-  if (faces.length === 0) return "Move your face into the oval";
+export function faceProblem(faces: Box[]): string | null {
+  if (faces.length === 0) return "Move your face into the picture";
   // People further back, such as a queue, are ignored.
   if (faces.length > 1 && faces[1].height > faces[0].height * 0.6) return "Only one person at a time, please";
   const [{ centreX, centreY, height }] = faces;
-  if (height < 0.3) return "Come a little closer";
+  if (height < 0.27) return "Come a little closer";
   if (height > 0.85) return "Move back a little";
-  if (Math.abs(centreX - 0.5) > 0.18 || Math.abs(centreY - 0.5) > 0.22) return "Centre your face in the oval";
+  if (Math.abs(centreX - 0.5) > 0.18 || Math.abs(centreY - 0.5) > 0.22) return "Move your face to the middle";
   return null;
 }

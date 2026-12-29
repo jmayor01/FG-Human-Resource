@@ -23,10 +23,6 @@ async function call<T>(name: string, args: Record<string, unknown>): Promise<T |
   return data;
 }
 
-export async function recognise(front: FaceSample[]) {
-  return call<{ name: string }>("kiosk_recognise", { p_model: FACE_MODEL, p_samples: front });
-}
-
 /** Signs staff out of this device. */
 export async function lockDevice() {
   await (await createClient()).auth.signOut({ scope: "local" });

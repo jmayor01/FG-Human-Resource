@@ -5,7 +5,7 @@ import { useState } from "react";
 import { enrollFace } from "@/app/(staff)/employees/actions";
 import { CONSENT_NOTICE } from "@/lib/consent";
 import type { FaceSample } from "@/lib/face";
-import { FaceCapture, REGISTER_STEPS } from "./FaceCapture";
+import { FaceCapture } from "./FaceCapture";
 
 export function FaceEnrollment({ employeeId, add }: { employeeId: string; add: boolean }) {
   const router = useRouter();
@@ -45,7 +45,7 @@ export function FaceEnrollment({ employeeId, add }: { employeeId: string; add: b
     );
   }
 
-  if (scanning) return <FaceCapture steps={REGISTER_STEPS} onDone={setSamples} />;
+  if (scanning) return <FaceCapture onDone={setSamples} />;
 
   if (add) {
     return (

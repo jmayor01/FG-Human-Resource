@@ -1,15 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { approveByPin, identify, lockDevice, recognise, record, type KioskError, type Match } from "@/app/kiosk/actions";
+import { approveByPin, identify, lockDevice, record, type KioskError, type Match } from "@/app/kiosk/actions";
 import { manilaClock, manilaTime } from "@/lib/time";
-import { FaceCapture, randomSteps, type ScanStep } from "./FaceCapture";
+import { LiveScan } from "./LiveScan";
 
 type View =
-  | { at: "scan"; id: number; steps: ScanStep[]; skip?: number[][] }
+  | { at: "scan"; id: number; skip?: number[][] }
   | { at: "pin"; error?: string; no?: string; reason?: string }
   | { at: "busy" }
-  | { at: "choose"; match: Match }
+  | { at: "choose"; match: Match; id?: number }
   | { at: "done"; text: string; detail: string }
   | { at: "problem"; text: string };
 
@@ -23,24 +23,15 @@ const PROBLEMS: Record<KioskError["error"], string> = {
   duplicate: "Already recorded",
   server: "Couldn't reach the server. Nothing was recorded.",
 };
-/** After this many failed scans in a row, scanning pauses. A PIN still works. */
-const MAX_FAILS = 3;
-const PAUSE_MS = 30_000;
 let scanCount = 0;
+const newScan = (skip?: number[][]): View => ({ at: "scan", id: ++scanCount, skip });
 const LABEL = { in: "Time in", out: "Time out" };
 
 export function Kiosk({ location, staffSignedIn }: { location: string; staffSignedIn: boolean }) {
   const [view, setView] = useState<View>({ at: "busy" });
   const [now, setNow] = useState<Date | null>(null);
-  const [pausedUntil, setPausedUntil] = useState(0);
-  const fails = useRef(0);
-  /** Set by a failed scan, until someone is identified. */
-  const strict = useRef(false);
   /** The face now being served, so it isn't scanned again straight after. */
   const face = useRef<number[][]>(undefined);
-
-  /** Every scan gets new random turns. */
-  const newScan = (skip?: number[][]): View => ({ at: "scan", id: ++scanCount, steps: randomSteps(strict.current), skip });
 
   useEffect(() => {
     setView(newScan());
@@ -73,17 +64,6 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
   }, [view]);
 
   const home = () => setView(newScan());
-  const paused = now !== null && now.getTime() < pausedUntil;
-
-  function scanFailed(text: string) {
-    fails.current += 1;
-    strict.current = true;
-    if (fails.current >= MAX_FAILS) {
-      fails.current = 0;
-      setPausedUntil(Date.now() + PAUSE_MS);
-    }
-    setView({ at: "problem", text });
-  }
 
   async function ask<T extends object>(request: Promise<T | KioskError>): Promise<T | KioskError> {
     setView({ at: "busy" });
@@ -110,36 +90,28 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
         <span>{now && manilaTime(now.toISOString())}</span>
       </div>
 
+      {(view.at === "scan" || (view.at === "choose" && view.id)) && (
+        <LiveScan
+          key={view.id}
+          name={view.at === "choose" ? view.match.name : undefined}
+          skip={view.at === "scan" ? view.skip : undefined}
+          onPerson={async (samples) => {
+            const result = await identify(samples).catch(() => ({ error: "server" as const }));
+            if ("error" in result) {
+              if (result.error === "unknown") return "We don't recognise you. Come closer and face the light.";
+              setView({ at: "problem", text: PROBLEMS[result.error] });
+              return null;
+            }
+            face.current = samples.map((s) => s.embedding);
+            // Keeps the camera on, unless they pressed something else meanwhile.
+            setView((v) => (v.at === "scan" ? { at: "choose", match: result, id: v.id } : v));
+            return null;
+          }}
+          onLeave={home}
+        />
+      )}
       {view.at === "scan" && (
         <>
-          {paused ? (
-            <section className="card">
-              <p className="prompt">Face scan starts again in {Math.ceil((pausedUntil - now.getTime()) / 1000)}s</p>
-            </section>
-          ) : <FaceCapture
-            key={view.id}
-            steps={view.steps}
-            live={{
-              recognise: async (front) => {
-                const result = await recognise(front).catch(() => ({ error: "server" as const }));
-                if (!("error" in result)) return result;
-                return result.error === "unknown"
-                  ? { retry: "We don't recognise you yet. Come closer and face the light." }
-                  : { fail: PROBLEMS[result.error] };
-              },
-              onFail: scanFailed, onLeave: home, skip: view.skip,
-            }}
-            onDone={async (samples) => {
-              face.current = samples.map((s) => s.embedding);
-              const result = await ask(identify(samples));
-              if (!("error" in result)) {
-                fails.current = 0;
-                strict.current = false;
-                setView({ at: "choose", match: result });
-              } else if (result.error === "unknown") scanFailed(PROBLEMS.unknown);
-              else setView({ at: "problem", text: PROBLEMS[result.error] });
-            }}
-          />}
           <button className="btn plain" onClick={() => setView({ at: "pin" })}>Can&apos;t scan? Approve with a PIN</button>
           <Link className="muted" style={{ textAlign: "center" }} href="/login">Staff sign in</Link>
         </>

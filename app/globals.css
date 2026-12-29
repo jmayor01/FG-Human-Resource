@@ -42,7 +42,11 @@ dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
 .camera .oval { position: absolute; left: 50%; top: 50%; height: 80%; aspect-ratio: 3 / 4; transform: translate(-50%, -50%); border: 4px solid #ffffffb0; border-radius: 50%; pointer-events: none; }
 .camera .oval.ok { border-color: #5fe08b; }
 .camera .box { position: absolute; border: 4px solid #fff; border-radius: 10px; pointer-events: none; }
-.camera .box.ok { border-color: #5fe08b; }
+.camera .box.good { border-color: #22c55e; }
+.camera .box.bad { border-color: #ef4444; }
+.camera .box span { position: absolute; left: -4px; bottom: 100%; max-width: 60vw; padding: .1rem .5rem; border-radius: 6px 6px 0 0; background: #fff; color: #111; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.camera .box.good span { background: #15803d; color: #fff; }
+.camera .box.bad span { background: #b91c1c; color: #fff; }
 .prompt { font-size: 1.35rem; font-weight: 700; text-align: center; min-height: 2em; }
 progress { width: 100%; height: .75rem; accent-color: var(--brand); }
 main.kiosk { min-height: 100dvh; align-content: start; }
