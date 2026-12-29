@@ -129,6 +129,11 @@ div.field label { font-weight: 600; }
 .search { position: relative; display: block; }
 .search .icon { position: absolute; left: .85rem; top: 50%; translate: 0 -50%; color: var(--muted); }
 .search input { padding-left: 2.9rem !important; }
+.segments { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; max-width: 28rem; border: 1px solid var(--brand); border-radius: 8px; overflow: hidden; background: #fff; }
+.segments a { min-height: 48px; display: grid; place-items: center; padding: 0 .4rem; text-align: center; font-weight: 600; color: var(--brand); text-decoration: none; }
+.segments a + a { border-left: 1px solid var(--brand); }
+.segments [aria-current] { background: var(--brand); color: #fff; }
+.segments a:focus-visible { outline-offset: -5px; }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
 .chips > * { font: inherit; font-weight: 600; min-height: 44px; padding: 0 1rem; border-radius: 22px; border: 1px solid #8b998f; background: #fff; color: var(--ink); display: inline-flex; align-items: center; gap: .4rem; text-decoration: none; cursor: pointer; }
 .chips > [aria-pressed=true], .chips > [aria-current] { background: var(--brand); border-color: var(--brand); color: #fff; }

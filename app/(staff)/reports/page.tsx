@@ -2,13 +2,14 @@ import Form from "next/form";
 import Link from "next/link";
 import { Avatar } from "@/components/Icon";
 import { peso } from "@/lib/pay";
-import { getReport, halfMonth, readRange, STATUS, type Shift } from "@/lib/report";
+import { getReport, latestPeriods, periodOf, PERIODS, readRange, STATUS, type Period, type Range, type Shift } from "@/lib/report";
 import { isHr } from "@/lib/roles";
 import { requireStaff } from "@/lib/supabase";
-import { addDays, hours, longDay, manilaClock, manilaDate, manilaTime, shortDay } from "@/lib/time";
+import { hours, longDay, manilaClock, manilaDate, manilaTime, shortDay } from "@/lib/time";
 import { PrintButton } from "./PrintButton";
 
-type Range = { from: string; to: string };
+/** A date without its weekday, such as Dec 1. */
+const monthDay = (day: string) => shortDay(day).split(", ")[1];
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; pay?: string }> }) {
   const { supabase, staff } = await requireStaff();
@@ -18,13 +19,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const pay = isHr(staff.role) && asked.pay === "1";
   const link = (range: Range, withPay = pay) => `from=${range.from}&to=${range.to}${withPay ? "&pay=1" : ""}`;
   const totals = await getReport(supabase, from, to, pay);
-  const thisHalf = halfMonth(manilaDate());
-  const lastHalf = halfMonth(addDays(thisHalf.from, -1));
   const isShown = (range: Range) => range.from === from && range.to === to;
-  const isOther = !isShown(thisHalf) && !isShown(lastHalf);
+  const kinds = Object.keys(PERIODS) as Period[];
+  // Not one of these when other dates were chosen.
+  const kind = kinds.find((k) => isShown(periodOf(k, from)));
+  const periods = latestPeriods(kind ?? "half");
+  const isOther = !periods.some(isShown);
   const chip = (range: Range) => (
-    <Link href={`/reports?${link(range)}`} aria-current={isShown(range) ? "true" : undefined}>
-      {shortDay(range.from).split(", ")[1]} – {Number(range.to.slice(8))}
+    <Link key={range.from} href={`/reports?${link(range)}`} aria-current={isShown(range) ? "true" : undefined}>
+      {monthDay(range.from)} – {range.from.slice(0, 7) === range.to.slice(0, 7) ? Number(range.to.slice(8)) : monthDay(range.to)}
     </Link>
   );
   const problems = totals.reduce((sum, t) => sum + t.problems, 0);
@@ -39,7 +42,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <h1>{pay ? "Attendance and pay report" : "Attendance report"}</h1>
       <p><strong>{longDay(from)}</strong> to <strong>{longDay(to)}</strong><span className="muted printonly"> · made {manilaTime(new Date().toISOString())}</span></p>
       <div className="stack noprint">
-        <div className="chips" role="group" aria-label="Dates">{chip(lastHalf)}{chip(thisHalf)}</div>
+        <nav className="segments" aria-label="Pay period">
+          {kinds.map((k) => (
+            <Link key={k} href={`/reports?${link(periodOf(k, manilaDate()))}`} aria-current={k === kind ? "true" : undefined}>{PERIODS[k]}</Link>
+          ))}
+        </nav>
+        <div className="chips" role="group" aria-label="Dates">{periods.map(chip)}</div>
         <details className="more" open={isOther || undefined}>
           <summary>Choose other dates</summary>
           <Form action="/reports" className="row dates" key={from + to}>

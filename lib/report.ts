@@ -28,19 +28,34 @@ export const STATUS = { ok: "", working: "Still working", no_out: "No time out",
 const isDay = (text?: string): text is string =>
   !!text && /^\d{4}-\d{2}-\d{2}$/.test(text) && new Date(`${text}T00:00:00Z`).toJSON()?.slice(0, 10) === text;
 
-/** The half of the month a day is in: 1 to 15, or 16 to the end. */
-export function halfMonth(day: string) {
+export type Range = { from: string; to: string };
+export const PERIODS = { week: "Weekly", half: "Twice a month", month: "Monthly" };
+export type Period = keyof typeof PERIODS;
+
+/** The week (Monday to Sunday), half month (1 to 15, or 16 to the end) or month a day is in. */
+export function periodOf(period: Period, day: string): Range {
+  if (period === "week") {
+    const from = addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+    return { from, to: addDays(from, 6) };
+  }
   const month = day.slice(0, 8);
-  if (Number(day.slice(8)) <= 15) return { from: `${month}01`, to: `${month}15` };
+  if (period === "half" && Number(day.slice(8)) <= 15) return { from: `${month}01`, to: `${month}15` };
   const nextMonth = addDays(`${month}28`, 4).slice(0, 8);
-  return { from: `${month}16`, to: addDays(`${nextMonth}01`, -1) };
+  return { from: `${month}${period === "half" ? "16" : "01"}`, to: addDays(`${nextMonth}01`, -1) };
+}
+
+/** The latest periods up to today, oldest first. */
+export function latestPeriods(period: Period) {
+  const periods = [periodOf(period, manilaDate())];
+  for (let more = period === "week" ? 3 : 1; more > 0; more--) periods.unshift(periodOf(period, addDays(periods[0].from, -1)));
+  return periods;
 }
 
 /** The dates asked for in the address, or this half of the month. */
 export function readRange(asked: { from?: string; to?: string }) {
   const { from, to } = asked;
   if (isDay(from) && isDay(to) && from <= to && addDays(from, 366) >= to) return { from, to };
-  return halfMonth(manilaDate());
+  return periodOf("half", manilaDate());
 }
 
 /** Every shift that started from one Philippine date to another. */
