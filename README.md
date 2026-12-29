@@ -4,8 +4,9 @@ Web app for phones and tablets. Staff register employees and their faces, for a
 face recognition attendance system.
 
 **Built:** staff logins with roles, locations, employee details, consent, face registration,
-time in / time out by face or approval PIN, attendance list with corrections, hours report.
-**Not built yet:** work schedules, lateness, overtime, break rules and pay.
+time in / time out by face or approval PIN, attendance list with corrections, hours report, hourly wages, basic pay, and SSS, PhilHealth and
+Pag-IBIG details.
+**Not built yet:** work schedules, lateness, overtime, break rules, deductions and net pay.
 
 ## Roles
 
@@ -16,6 +17,7 @@ time in / time out by face or approval PIN, attendance list with corrections, ho
 | Create an approval PIN | yes | yes | yes |
 | See attendance and reports | yes | yes | yes |
 | Correct attendance, stores, devices | yes | yes | - |
+| See and change wages, benefits and pay | yes | yes | - |
 
 The database enforces these (`private.can_manage`, `private.is_hr`, `private.is_staff`).
 New users get a temporary password that they must change. Users are turned off, not deleted.
@@ -45,6 +47,16 @@ the setup after 400 days at most, or when its site data is cleared.
 - Hours (`attendance_report`) run from each time in to its time out, in whole minutes, and
   belong to the day the shift started. Records without a partner count as no hours and are flagged.
 - Records are never edited or deleted. HR cancels one, with a reason, and adds another.
+
+## Pay and benefits
+
+HR and super admins set these on the employee's page. Managers can't read them, in the app or the database.
+
+- A wage counts from its start date. A raise is a new wage, so old reports keep the old one.
+  Its type is basic or training, because the payslip will list those hours apart.
+- **Show pay** in Reports adds basic pay: hours × the wage on the day the shift started. Each shift is
+  rounded to the centavo, so the days add up to the total. Hours without a wage are flagged.
+- Contributions are monthly amounts typed by HR. They are only kept, not computed or deducted.
 
 ## Signing in
 

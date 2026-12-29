@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { DeleteFaceButton } from "@/components/DeleteFaceButton";
 import { EmployeeForm } from "@/components/EmployeeForm";
 import { Avatar, Icon } from "@/components/Icon";
+import { PayCard } from "@/components/PayCard";
+import { isHr } from "@/lib/roles";
 import { manilaTime } from "@/lib/time";
 import { requireStaff } from "@/lib/supabase";
 
@@ -11,7 +13,7 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ done?: s
 export default async function EmployeePage({ params, searchParams }: Props) {
   const { id } = await params;
   const { done } = await searchParams;
-  const { supabase } = await requireStaff();
+  const { supabase, staff } = await requireStaff();
   const [employee, locations, consents] = await Promise.all([
     supabase.from("employees")
       .select("id, employee_no, first_name, last_name, department, position, date_hired, location_id, status")
@@ -74,6 +76,7 @@ export default async function EmployeePage({ params, searchParams }: Props) {
           </details>
         )}
       </section>
+      {isHr(staff.role) && <PayCard supabase={supabase} employeeId={e.id} dateHired={e.date_hired} />}
       <h2>Details</h2>
       <EmployeeForm id={e.id} locations={locations.data!} initial={e} />
     </>

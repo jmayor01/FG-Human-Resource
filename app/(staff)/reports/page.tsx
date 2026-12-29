@@ -1,6 +1,7 @@
 import Form from "next/form";
 import Link from "next/link";
 import { Avatar } from "@/components/Icon";
+import { peso } from "@/lib/pay";
 import { getReport, halfMonth, readRange, STATUS, type Shift } from "@/lib/report";
 import { isHr } from "@/lib/roles";
 import { requireStaff } from "@/lib/supabase";
@@ -9,20 +10,25 @@ import { PrintButton } from "./PrintButton";
 
 type Range = { from: string; to: string };
 
-export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
+export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; pay?: string }> }) {
   const { supabase, staff } = await requireStaff();
-  const { from, to } = readRange(await searchParams);
-  const totals = await getReport(supabase, from, to);
+  const asked = await searchParams;
+  const { from, to } = readRange(asked);
+  // Off until asked for, so a report shown or printed for employees has no wages on it.
+  const pay = isHr(staff.role) && asked.pay === "1";
+  const link = (range: Range, withPay = pay) => `from=${range.from}&to=${range.to}${withPay ? "&pay=1" : ""}`;
+  const totals = await getReport(supabase, from, to, pay);
   const thisHalf = halfMonth(manilaDate());
   const lastHalf = halfMonth(addDays(thisHalf.from, -1));
   const isShown = (range: Range) => range.from === from && range.to === to;
   const isOther = !isShown(thisHalf) && !isShown(lastHalf);
   const chip = (range: Range) => (
-    <Link href={`/reports?from=${range.from}&to=${range.to}`} aria-current={isShown(range) ? "true" : undefined}>
+    <Link href={`/reports?${link(range)}`} aria-current={isShown(range) ? "true" : undefined}>
       {shortDay(range.from).split(", ")[1]} – {Number(range.to.slice(8))}
     </Link>
   );
   const problems = totals.reduce((sum, t) => sum + t.problems, 0);
+  const sum = (key: "minutes" | "pay" | "noWage") => totals.reduce((total, t) => total + t[key], 0);
   // A shift past midnight ends on another date.
   const out = (s: Shift) => s.timeOut && (
     <>{manilaClock(s.timeOut)}{manilaDate(new Date(s.timeOut)) !== s.day && <><br /><span className="muted">next day</span></>}</>
@@ -30,18 +36,22 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <h1>Attendance report</h1>
+      <h1>{pay ? "Attendance and pay report" : "Attendance report"}</h1>
       <p><strong>{longDay(from)}</strong> to <strong>{longDay(to)}</strong><span className="muted printonly"> · made {manilaTime(new Date().toISOString())}</span></p>
       <div className="stack noprint">
         <div className="chips" role="group" aria-label="Dates">{chip(lastHalf)}{chip(thisHalf)}</div>
         <details className="more" open={isOther || undefined}>
           <summary>Choose other dates</summary>
           <Form action="/reports" className="row dates" key={from + to}>
+            {pay && <input type="hidden" name="pay" value="1" />}
             <label className="field">From<input type="date" name="from" defaultValue={from} required /></label>
             <label className="field">To<input type="date" name="to" defaultValue={to} required /></label>
             <button className="btn plain">Show</button>
           </Form>
         </details>
+        {isHr(staff.role) && (
+          <Link className="btn plain" style={{ justifySelf: "start" }} href={`/reports?${link({ from, to }, !pay)}`}>{pay ? "Hide pay" : "Show pay"}</Link>
+        )}
       </div>
 
       {totals.length === 0 ? <p className="card muted">No attendance in these dates.</p> : (
@@ -53,11 +63,23 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               {isHr(staff.role) ? " Open the employee below and tap the date to add it." : " Ask HR to add it."}
             </p>
           )}
+          {pay && (
+            <section className="card">
+              <div>
+                <span className="muted">Basic pay for everyone</span><br />
+                <strong className="money">{peso(sum("pay"))}</strong> <span className="muted">for {hours(sum("minutes") - sum("noWage"))}</span>
+              </div>
+              <p className="muted">Hours × hourly wage. Overtime, holidays, unpaid breaks and contributions are not computed yet.</p>
+            </section>
+          )}
+          {sum("noWage") > 0 && (
+            <p className="warning"><strong>Some hours have no wage.</strong> They are not in the pay below. Set the wage, or an earlier start date, on the employee&apos;s page.</p>
+          )}
           <table className="printonly">
-            <thead><tr><th>Employee</th><th className="num">Days</th><th className="num">Hours</th><th className="num">To fix</th></tr></thead>
+            <thead><tr><th>Employee</th><th className="num">Days</th><th className="num">Hours</th>{pay && <th className="num">Basic pay</th>}<th className="num">To fix</th></tr></thead>
             <tbody>
               {totals.map((t) => (
-                <tr key={t.id}><td>{t.name} <span className="muted">{t.no}</span></td><td className="num">{t.days}</td><td className="num"><strong>{hours(t.minutes)}</strong></td><td className="num">{t.problems || ""}</td></tr>
+                <tr key={t.id}><td>{t.name} <span className="muted">{t.no}</span></td><td className="num">{t.days}</td><td className="num"><strong>{hours(t.minutes)}</strong></td>{pay && <td className="num">{peso(t.pay)}</td>}<td className="num">{t.problems || ""}</td></tr>
               ))}
             </tbody>
           </table>
@@ -71,8 +93,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                       <strong>{t.name}</strong><br />
                       <span className="muted">{t.no} · {t.days === 1 ? "1 day" : `${t.days} days`}</span>
                       {t.problems > 0 && <> <span className="tag warn">{t.problems} to fix</span></>}
+                      {t.noWage > 0 && <> <span className="tag warn">{t.noWage === t.minutes ? "No wage set" : `${hours(t.noWage)} without a wage`}</span></>}
                     </span>
-                    <strong className="total">{hours(t.minutes)}</strong>
+                    <span className="total"><strong>{hours(t.minutes)}</strong>{pay && <><br />{peso(t.pay)}</>}</span>
                   </summary>
                   <table>
                     <thead><tr><th>Date</th><th>In</th><th>Out</th><th className="num">Hours</th></tr></thead>
@@ -84,12 +107,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                           <td>{out(s) ?? "—"}</td>
                           <td className="num">
                             {s.minutes !== null ? hours(s.minutes) : <span className={s.status === "working" ? undefined : "bad"}>{STATUS[s.status]}</span>}
+                            {s.pay !== undefined && <><br /><span className="muted">{peso(s.pay)}</span></>}
                           </td>
                         </tr>
                       ))}
                     </tbody>
-                    <tfoot><tr><td colSpan={3}>Total</td><td className="num">{hours(t.minutes)}</td></tr></tfoot>
+                    <tfoot><tr><td colSpan={3}>Total</td><td className="num">{hours(t.minutes)}{pay && <><br />{peso(t.pay)}</>}</td></tr></tfoot>
                   </table>
+                  {pay && <p className="noprint"><Link href={`/employees/${t.id}`}>Wage and benefits</Link></p>}
                 </details>
               </li>
             ))}
@@ -98,8 +123,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <h2>Save or send this report</h2>
             <div className="row">
               <PrintButton />
-              <a className="btn plain" href={`/reports/download?from=${from}&to=${to}`}>Excel: totals</a>
-              <a className="btn plain" href={`/reports/download?from=${from}&to=${to}&daily=1`}>Excel: every day</a>
+              <a className="btn plain" href={`/reports/download?${link({ from, to })}`}>Excel: totals</a>
+              <a className="btn plain" href={`/reports/download?${link({ from, to })}&daily=1`}>Excel: every day</a>
             </div>
           </section>
           <p className="muted">Hours run from each time in to its time out. Breaks count as work unless the employee times out for them.</p>

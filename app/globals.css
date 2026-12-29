@@ -162,7 +162,12 @@ details.person > table { width: calc(100% - 2.2rem); }
 .records { list-style: none; padding: 0; }
 .records li { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: .6rem 0; border-top: 1px solid var(--line); }
 .records .linklike { flex: none; padding: 0; }
-.total { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.money { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; padding: .5rem 1rem 1rem; margin: 0; min-width: 0; display: grid; gap: .75rem; }
+legend { font-weight: 700; padding: 0 .35rem; margin-left: -.35rem; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.pair .field { align-content: end; }
+.total { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .report td, .report th { padding-right: .4rem; } .report .num { padding-right: 0; }
 .report td { white-space: nowrap; font-size: 1rem; } .report td .muted { white-space: normal; font-size: .9rem; }
 .dates .field { flex: 1 1 9rem; }

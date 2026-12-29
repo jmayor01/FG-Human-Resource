@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getRates, rateOn, shiftPay, type Rate } from "./pay";
 import { addDays, manilaDate } from "./time";
 
 /** One time in with its time out, or a record whose partner is missing. */
@@ -13,8 +14,14 @@ export type Shift = {
   timeOut: string | null;
   minutes: number | null;
   status: "ok" | "working" | "no_out" | "no_in";
+  /** Only when pay was asked for. Without one, no wage was set for that day. */
+  rate?: Rate;
+  /** In centavos. */
+  pay?: number;
 };
-export type Total = { id: string; no: string; name: string; days: number; minutes: number; problems: number; shifts: Shift[] };
+export type Total = { id: string; no: string; name: string; days: number; minutes: number; problems: number; shifts: Shift[];
+  /** Basic pay in centavos, and the minutes left out of it because no wage was set for that day. */
+  pay: number; noWage: number };
 
 export const STATUS = { ok: "", working: "Still working", no_out: "No time out", no_in: "No time in" };
 
@@ -43,14 +50,22 @@ export async function getShifts(supabase: SupabaseClient, from: string, to: stri
   return data;
 }
 
-export async function getReport(supabase: SupabaseClient, from: string, to: string) {
+/** With pay, only for HR and super admins. */
+export async function getReport(supabase: SupabaseClient, from: string, to: string, withPay = false) {
+  const [shifts, rates] = await Promise.all([getShifts(supabase, from, to), withPay ? getRates(supabase) : []]);
+  const wages = Map.groupBy(rates, (r) => r.employee_id);
   const totals = new Map<string, Total>();
-  for (const shift of await getShifts(supabase, from, to)) {
+  for (const shift of shifts) {
     const total = totals.get(shift.employeeId)
-      ?? { id: shift.employeeId, no: shift.employeeNo, name: shift.name, days: 0, minutes: 0, problems: 0, shifts: [] };
+      ?? { id: shift.employeeId, no: shift.employeeNo, name: shift.name, days: 0, minutes: 0, problems: 0, shifts: [], pay: 0, noWage: 0 };
     totals.set(shift.employeeId, total);
     total.shifts.push(shift);
     total.minutes += shift.minutes ?? 0;
+    if (withPay && shift.minutes !== null) {
+      shift.rate = rateOn(wages.get(shift.employeeId) ?? [], shift.day);
+      if (shift.rate) total.pay += shift.pay = shiftPay(shift.minutes, shift.rate);
+      else total.noWage += shift.minutes;
+    }
     if (shift.status === "no_in" || shift.status === "no_out") total.problems += 1;
   }
   for (const total of totals.values()) total.days = new Set(total.shifts.map((s) => s.day)).size;
