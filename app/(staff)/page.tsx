@@ -1,35 +1,100 @@
 import Link from "next/link";
-import { EmployeeList } from "@/components/EmployeeList";
-import { Icon } from "@/components/Icon";
-import { Tapped } from "@/components/Tapped";
+import { getHolidays, getRates, peso, rateOn } from "@/lib/pay";
+import { getSlips, onPayroll, payState } from "@/lib/payslip";
+import { getShifts, periodOf } from "@/lib/report";
+import { isHr } from "@/lib/roles";
+import { getStores } from "@/lib/stores";
 import { requireStaff } from "@/lib/supabase";
+import { addDays, longDay, manilaClock, manilaDate, rangeName, shortDay } from "@/lib/time";
 
-export default async function EmployeesPage() {
-  const { supabase } = await requireStaff();
-  const { data, error } = await supabase
-    .from("employees")
-    .select("id, employee_no, first_name, last_name, status, locations(name), face_templates(id)")
-    .order("last_name").order("first_name");
-  if (error) throw error;
+/** How far back missing records are looked for. */
+const LOOK_BACK = 14;
+
+export default async function OverviewPage() {
+  const { supabase, staff } = await requireStaff();
+  const today = manilaDate();
+  const hr = isHr(staff.role);
+  const range = periodOf("half", today);
+  const [{ stores }, employees, shifts, payroll, rates, holidays] = await Promise.all([
+    getStores(supabase),
+    supabase.from("employees").select("id, first_name, last_name, face_templates(id)").eq("status", "active").order("last_name"),
+    getShifts(supabase, addDays(today, -LOOK_BACK), today),
+    hr ? getSlips(supabase, range).then(onPayroll) : [],
+    hr ? getRates(supabase) : [],
+    hr ? getHolidays(supabase, today, addDays(today, 60)) : [],
+  ]);
+  if (employees.error) throw employees.error;
+  const working = shifts.filter((s) => s.status === "working");
+  const came = new Set(shifts.filter((s) => s.day === today).map((s) => s.employeeId)).size;
+  const broken = shifts.filter((s) => s.status === "no_in" || s.status === "no_out").reverse();
+  const noFace = employees.data.filter((e) => e.face_templates.length === 0);
+  const noWage = hr ? employees.data.filter((e) => !rateOn(rates.filter((r) => r.employee_id === e.id), today)) : [];
+  const finished = payroll.filter((e) => e.row?.final);
+  const names = (list: { id: string; first_name: string; last_name: string }[]) => (
+    <span className="muted">{list.slice(0, 4).map((e) => `${e.first_name} ${e.last_name}`).join(", ")}{list.length > 4 && ` and ${list.length - 4} more`}</span>
+  );
+  const dates = `from=${range.from}&to=${range.to}`;
 
   return (
     <>
-      <div className="row between">
-        <h1>Employees</h1>
-        <Link className="btn main" href="/employees/new"><Icon name="plus" />Register employee<Tapped /></Link>
+      <div>
+        <h1>Overview</h1>
+        <p className="muted">{longDay(today)}</p>
       </div>
-      {data.length === 0 ? (
-        <section className="card empty">
-          <Icon name="people" />
-          <h2>No employees yet</h2>
-          <p className="muted">Tap Register employee, type their name, then scan their face. After that they can time in.</p>
+      <div className="stats">
+        <Link href="/attendance"><strong>{working.length}</strong>At work now</Link>
+        <Link href="/attendance"><strong>{came}</strong>Came today</Link>
+        <Link href="/employees"><strong>{employees.data.length}</strong>Employees</Link>
+        {hr && <Link href={`/payslips?${dates}`}><strong>{finished.length}/{payroll.length}</strong>Payslips, {rangeName(range)}</Link>}
+      </div>
+      <div className="cards">
+        <section className="card">
+          <h2>To do</h2>
+          {broken.length + noFace.length + noWage.length === 0 ? <p className="muted">Nothing needs fixing.</p> : (
+            <ul className="records">
+              {broken.slice(0, 6).map((s) => (
+                <li key={s.employeeId + (s.timeIn ?? s.timeOut)}>
+                  <span><strong>{s.name}</strong><br /><span className="muted">{s.status === "no_out" ? "No time out" : "No time in"} on {shortDay(s.day)}, {s.store}</span></span>
+                  <Link className="linklike" href={`/attendance?day=${s.day}&who=${s.employeeId}`}>{hr ? "Fix" : "Open"}</Link>
+                </li>
+              ))}
+              {broken.length > 6 && <li><span>{broken.length - 6} more missing records in the last {LOOK_BACK} days</span><Link className="linklike" href="/reports">Reports</Link></li>}
+              {noFace.length > 0 && <li><span><strong>{noFace.length} without a face scan</strong><br />{names(noFace)}</span><Link className="linklike" href="/employees">Open</Link></li>}
+              {noWage.length > 0 && <li><span><strong>{noWage.length} without a wage</strong><br />{names(noWage)}</span><Link className="linklike" href={`/employees/${noWage[0].id}`}>Set</Link></li>}
+            </ul>
+          )}
         </section>
-      ) : (
-        <EmployeeList employees={data.map((e) => ({
-          id: e.id, no: e.employee_no, first: e.first_name, last: e.last_name, active: e.status === "active",
-          store: (e.locations as unknown as { name: string } | null)?.name ?? null, face: e.face_templates.length > 0,
-        }))} />
-      )}
+        <section className="card">
+          <h2>At work now</h2>
+          {working.length === 0 ? <p className="muted">Nobody is timed in.</p> : stores.filter((s) => working.some((w) => w.store === s.name)).map((store) => (
+            <div key={store.id}>
+              <strong>{store.name}</strong>
+              <ul className="records">
+                {working.filter((w) => w.store === store.name).map((w) => <li key={w.employeeId}><span>{w.name}</span><span className="muted">since {manilaClock(w.timeIn!)}</span></li>)}
+              </ul>
+            </div>
+          ))}
+        </section>
+        {hr && (
+          <section className="card">
+            <h2>Payroll, {rangeName(range)}</h2>
+            <dl>
+              <dt>Finished</dt><dd>{finished.length} of {payroll.length}</dd>
+              <dt>To fix</dt><dd>{payroll.filter((e) => payState(e) === "fix").length}</dd>
+              <dt>Net pay so far</dt><dd>{peso(payroll.reduce((sum, e) => sum + (e.minutes > 0 || e.row ? e.slip.net : 0), 0))}</dd>
+            </dl>
+            <Link className="btn plain" href={`/payslips?${dates}`}>Open payroll</Link>
+          </section>
+        )}
+        {hr && (
+          <section className="card">
+            <h2>Coming holidays</h2>
+            {holidays.length === 0 ? <p className="muted">None in the next 60 days. <Link href="/holidays">Add holidays</Link></p> : (
+              <ul className="records">{holidays.map((h) => <li key={h.day}><span><strong>{h.name}</strong><br /><span className="muted">{h.type.name} · {h.percent}%</span></span><span>{shortDay(h.day)}</span></li>)}</ul>
+            )}
+          </section>
+        )}
+      </div>
     </>
   );
 }

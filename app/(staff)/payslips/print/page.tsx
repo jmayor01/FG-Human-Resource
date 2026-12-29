@@ -13,7 +13,7 @@ export default async function PrintPayslipsPage({ searchParams }: { searchParams
   const slips = (await getSlips(supabase, range)).flatMap((e) => e.row?.final ?? []);
   return (
     <>
-      <Link className="backlink noprint" href={`/payslips?from=${range.from}&to=${range.to}`}><Icon name="back" />Payslips</Link>
+      <Link className="backlink noprint" href={`/payslips?from=${range.from}&to=${range.to}`}><Icon name="back" />Payroll</Link>
       <h1 className="noprint">Finished payslips, {rangeName(range)}</h1>
       {slips.length === 0 ? <p className="card muted">No payslip is finished for these dates.</p> : <PrintSlips label={`Print all ${slips.length}`} />}
       {slips.map((s) => <Payslip key={s.no} slip={s} />)}

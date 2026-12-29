@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Avatar, Icon } from "./Icon";
 import { Tapped } from "./Tapped";
 
-export type ListedEmployee = { id: string; no: string; first: string; last: string; store: string | null; active: boolean; face: boolean };
+export type ListedEmployee = { id: string; no: string; first: string; last: string; store: string | null; position: string | null; active: boolean; face: boolean };
 
 const FILTERS = {
   active: { name: "Active", test: (e: ListedEmployee) => e.active },
@@ -22,10 +22,11 @@ export function EmployeeList({ employees }: { employees: ListedEmployee[] }) {
   const words = plain(search).split(/\s+/).filter(Boolean);
   // Searching looks at everyone, so nobody seems to be missing because of a filter.
   const shown = employees.filter((e) => words.length
-    ? words.every((w) => plain(`${e.first} ${e.last} ${e.no}`).includes(w))
+    ? words.every((w) => plain(`${e.first} ${e.last} ${e.no} ${e.position ?? ""}`).includes(w))
     : FILTERS[filter].test(e));
   return (
     <>
+      <div className="toolbar">
       <label className="search">
         <Icon name="search" />
         <input type="search" placeholder="Search name or number" aria-label="Search name or number" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -39,23 +40,30 @@ export function EmployeeList({ employees }: { employees: ListedEmployee[] }) {
           ))}
         </div>
       )}
+      </div>
       {shown.length === 0 ? (
         <p className="card muted">{words.length ? `Nobody matches “${search.trim()}”.` : filter === "noFace" ? "Everyone has a registered face." : "Nobody here."}</p>
       ) : (
-        <ul className="list">
-          {shown.map((e) => (
-            <li key={e.id}>
-              <Link href={`/employees/${e.id}`}>
-                <Avatar first={e.first} last={e.last} />
-                <span className="grow">
-                  <strong>{e.last}, {e.first}</strong><Tapped /><br />
-                  <span className="muted">{[e.no, e.store].filter(Boolean).join(" · ")}</span>
-                </span>
-                {!e.active ? <span className="tag">Inactive</span> : e.face ? <span className="tag good">Face registered</span> : <span className="tag warn">No face yet</span>}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <table className="data">
+          <thead><tr><th>Employee</th><th>Number</th><th>Position</th><th>Usual store</th><th>Status</th></tr></thead>
+          <tbody>
+            {shown.map((e) => (
+              <tr key={e.id}>
+                <td className="who">
+                  <Avatar first={e.first} last={e.last} />
+                  <span className="grow">
+                    <Link href={`/employees/${e.id}`}><strong>{e.last}, {e.first}</strong><Tapped /></Link><br />
+                    <span className="muted phone">{[e.no, e.store].filter(Boolean).join(" · ")}</span>
+                  </span>
+                </td>
+                <td className="wide">{e.no}</td>
+                <td className="wide">{e.position ?? "–"}</td>
+                <td className="wide">{e.store ?? "–"}</td>
+                <td>{!e.active ? <span className="tag">Inactive</span> : e.face ? <span className="tag good">Face registered</span> : <span className="tag warn">No face yet</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </>
   );

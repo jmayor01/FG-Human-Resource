@@ -19,14 +19,15 @@ export default async function StoresPage() {
       <h1>Stores</h1>
       {stores.data!.length === 0 ? <p>Add your first store to start taking attendance.</p> : (
         <details className="card more">
-          <summary>How to set up a store&apos;s phone or tablet</summary>
+          <summary>How to set up a store&apos;s phone, tablet or laptop</summary>
           <ol className="notice">
-            <li>Open this page on the phone or tablet that stays at the store.</li>
-            <li>Tap <strong>Use this phone here</strong> under that store.</li>
-            <li>The phone opens on the face scan. Employees can now time in.</li>
+            <li>Open this page on the device that stays at the store.</li>
+            <li>Tap <strong>Use this device here</strong> under that store.</li>
+            <li>It opens on the face scan. Employees can now time in.</li>
           </ol>
         </details>
       )}
+      <div className="cards">
       {stores.data!.map((store) => {
         const own = devices.data!.filter((d) => d.location_id === store.id);
         return (
@@ -48,6 +49,7 @@ export default async function StoresPage() {
           </section>
         );
       })}
+      </div>
       <Disclosure label="Add a store" defaultOpen={stores.data!.length === 0}><AddStoreForm /></Disclosure>
     </>
   );

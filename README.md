@@ -64,6 +64,10 @@ HR and super admins set these on the employee's page. Managers can't read them, 
   Pay for a holiday that was not worked is not computed.
 - **Payslips** fills in hours, wages and holidays from attendance, and HR types the rest. A draft follows
   attendance. A finished payslip keeps its numbers until it is reopened. No day can be on two payslips.
+  **Finish ready** finishes all without problems, and a finished one can be marked as paid.
+- **Cash advances** keeps what each employee owes. Payslips take the agreed amount until it is repaid.
+- **Contributions** adds up finished payslips by month, and **13th month pay** is a twelfth of the year's
+  basic pay on them.
 - Contributions are monthly amounts typed by HR. They are only kept, not computed or deducted.
 
 ## Signing in

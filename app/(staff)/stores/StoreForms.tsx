@@ -18,8 +18,8 @@ export function AddStoreForm() {
 
 export function UseHereButton({ id, store }: { id: string; store: string }) {
   return (
-    <Ask label="Use this phone here" title={`Use this phone for attendance at ${store}?`} confirm="Use this phone" run={() => setUpDevice(id)}>
-      You will be signed out, and this phone will open on the face scan from now on.
+    <Ask label="Use this device here" title={`Use this device for attendance at ${store}?`} confirm="Use this device" run={() => setUpDevice(id)}>
+      You will be signed out, and this device will open on the face scan from now on.
     </Ask>
   );
 }

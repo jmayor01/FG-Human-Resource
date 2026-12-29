@@ -2,52 +2,78 @@ import Link from "next/link";
 import { Avatar } from "@/components/Icon";
 import { PeriodPicker } from "@/components/PeriodPicker";
 import { peso } from "@/lib/pay";
-import { getSlips, slipProblems } from "@/lib/payslip";
+import { getSlips, onPayroll, payState, type Found } from "@/lib/payslip";
 import { readRange } from "@/lib/report";
 import { requireHr } from "@/lib/supabase";
-import { hours, longDay, rangeName } from "@/lib/time";
+import { hours, longDay, manilaDate, rangeName, shortDay } from "@/lib/time";
+import { FinishAllButton, PaidButton } from "./SlipForms";
 
-export default async function PayslipsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
+function State({ found }: { found: Found }) {
+  const state = payState(found);
+  if (state === "paid") return <span className="tag good">Paid {shortDay(found.row!.paid_on!).split(", ")[1]}</span>;
+  if (state === "finished") return <span className="tag good">Finished</span>;
+  if (state === "fix") return <span className="tag warn">To fix</span>;
+  if (state === "other") return <span className="tag">On {rangeName({ from: found.others[0].from_day, to: found.others[0].to_day })}</span>;
+  return <span className="tag">{{ draft: "Draft", ready: "Not started", none: "No hours" }[state]}</span>;
+}
+
+export default async function PayrollPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
   const { supabase } = await requireHr();
   const range = readRange(await searchParams);
   const dates = `from=${range.from}&to=${range.to}`;
-  const all = (await getSlips(supabase, range))
-    .filter((e) => e.shifts.length > 0 || e.row || e.others.length > 0 || e.person.status === "active");
-  const finished = all.flatMap((e) => e.row?.final ?? []);
+  const all = onPayroll(await getSlips(supabase, range));
+  const finished = all.filter((e) => e.row?.final);
+  const unpaid = finished.filter((e) => !e.row!.paid_on);
+  const ready = all.filter((e) => ["ready", "draft"].includes(payState(e)));
+  // Nothing to pay on these, so no amounts are shown.
+  const empty = (e: Found) => ["other", "none"].includes(payState(e));
+  const sum = (key: "gross" | "compensation" | "deducted" | "net", list = all.filter((e) => !empty(e))) => list.reduce((total, e) => total + e.slip[key], 0);
+  const today = manilaDate();
 
   return (
     <>
-      <h1>Payslips</h1>
-      <p><strong>{longDay(range.from)}</strong> to <strong>{longDay(range.to)}</strong></p>
-      <div className="stack"><PeriodPicker path="/payslips" range={range} /></div>
-      <section className="card">
-        <div>
-          <span className="muted">{finished.length} of {all.length} finished</span><br />
-          <strong className="money">{peso(finished.reduce((sum, s) => sum + s.net, 0))}</strong> <span className="muted">net pay on finished payslips</span>
-        </div>
-        {finished.length > 0 && <Link className="btn plain" style={{ justifySelf: "start" }} href={`/payslips/print?${dates}`}>Print finished payslips</Link>}
-      </section>
-      <ul className="list">
-        {all.map(({ person, shifts, row, others, build }) => {
-          const minutes = shifts.reduce((sum, s) => sum + (s.minutes ?? 0), 0);
-          const fix = !row?.final && slipProblems(shifts, build({})).length > 0;
-          return (
-            <li key={person.id}>
-              <Link href={`/payslips/${person.id}?${dates}`}>
-                <Avatar first={person.first_name} last={person.last_name} />
-                <span className="grow">
-                  <strong>{person.last_name}, {person.first_name}</strong><br />
-                  <span className="muted">{person.employee_no} · {hours(minutes)}{row?.final && ` · ${peso(row.final.net)}`}</span>
-                </span>
-                {row?.final ? <span className="tag good">Finished</span>
-                  : !row && others.length > 0 ? <span className="tag">On {rangeName({ from: others[0].from_day, to: others[0].to_day })}</span>
-                  : fix ? <span className="tag warn">To fix</span>
-                  : <span className="tag">{row ? "Draft" : minutes > 0 ? "Not started" : "No hours"}</span>}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <div>
+        <h1>Payroll</h1>
+        <p><strong>{longDay(range.from)}</strong> to <strong>{longDay(range.to)}</strong></p>
+      </div>
+      <div className="toolbar"><PeriodPicker path="/payslips" range={range} /></div>
+      <div className="stats">
+        <div><strong>{finished.length} of {all.length}</strong>Finished</div>
+        <div><strong>{all.filter((e) => payState(e) === "fix").length}</strong>To fix</div>
+        <div><strong>{peso(sum("net", finished))}</strong>Net pay, finished</div>
+        <div><strong>{peso(sum("net", unpaid))}</strong>Not paid yet</div>
+      </div>
+      <div className="row">
+        {ready.length > 0 && <FinishAllButton range={range} count={ready.length} early={range.to >= today} />}
+        {unpaid.length > 0 && <PaidButton ids={unpaid.map((e) => e.row!.id)} today={today} label={`Mark ${unpaid.length} as paid`} />}
+        {finished.length > 0 && <Link className="btn plain" href={`/payslips/print?${dates}`}>Print finished payslips</Link>}
+        <a className="btn plain" href={`/payslips/download?${dates}`}>Excel</a>
+      </div>
+      <table className="data">
+        <thead><tr><th>Employee</th><th className="num">Hours</th><th className="num">Gross pay</th><th className="num">Compensation</th><th className="num">Deductions</th><th className="num">Net pay</th><th>Status</th></tr></thead>
+        <tbody>
+          {all.map((e) => {
+            const amount = (value: number) => <td className="num wide">{empty(e) ? "–" : peso(value)}</td>;
+            return (
+              <tr key={e.person.id} className={e.row?.final ? undefined : "open"}>
+                <td className="who">
+                  <Avatar first={e.person.first_name} last={e.person.last_name} />
+                  <span className="grow">
+                    <Link href={`/payslips/${e.person.id}?${dates}`}><strong>{e.person.last_name}, {e.person.first_name}</strong></Link><br />
+                    <span className="muted">{e.person.employee_no}</span><span className="muted phone"> · {hours(e.minutes)}{!empty(e) && ` · ${peso(e.slip.net)}`}</span>
+                  </span>
+                </td>
+                <td className="num wide">{hours(e.minutes)}</td>
+                {amount(e.slip.gross)}{amount(e.slip.compensation)}{amount(e.slip.deducted)}
+                <td className="num wide"><strong>{empty(e) ? "–" : peso(e.slip.net)}</strong></td>
+                <td><State found={e} /></td>
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot><tr><td>Total</td><td className="num wide">{hours(all.reduce((total, e) => total + e.minutes, 0))}</td><td className="num wide">{peso(sum("gross"))}</td><td className="num wide">{peso(sum("compensation"))}</td><td className="num wide">{peso(sum("deducted"))}</td><td className="num">{peso(sum("net"))}</td><td className="wide"></td></tr></tfoot>
+      </table>
+      <p className="muted">Amounts of payslips that are not finished can still change with attendance.</p>
     </>
   );
 }

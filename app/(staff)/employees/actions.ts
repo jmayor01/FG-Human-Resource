@@ -49,6 +49,7 @@ export async function saveEmployee(id: string | null, _: FormState, form: FormDa
       ? `Employee number ${row.employee_no} is already used.`
       : "Couldn't save. Check the details and try again.");
   }
+  revalidatePath("/employees");
   revalidatePath("/");
   if (!id) redirect(`/employees/${data.id}/face`);
   revalidatePath(`/employees/${id}`);
@@ -73,6 +74,7 @@ export async function enrollFace(employeeId: string, signedName: string, samples
   if (data?.taken) return `This face is already registered to ${data.taken}. Nothing was saved.`;
   if (data?.error === "different") return "This doesn't look like the same person, so nothing was saved. Try again in better light.";
   if (data?.error === "full") return "This person already has enough scans. To start over, use Scan face again.";
+  revalidatePath("/employees");
   revalidatePath("/");
   revalidatePath(`/employees/${employeeId}`);
   return null;
@@ -82,6 +84,7 @@ export async function withdrawConsent(employeeId: string): Promise<string | null
   const { supabase } = await requireStaff();
   const { error } = await supabase.rpc("withdraw_face_consent", { p_employee_id: employeeId });
   if (error) return "Couldn't delete the face data. Please try again.";
+  revalidatePath("/employees");
   revalidatePath("/");
   revalidatePath(`/employees/${employeeId}`);
   return null;

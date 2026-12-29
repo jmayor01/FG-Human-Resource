@@ -67,6 +67,7 @@ export default async function AttendancePage({ searchParams }: Props) {
   return (
     <>
       <h1>Attendance</h1>
+      <div className="toolbar">
       <StorePicker stores={stores} store={store} />
       <Form action="/attendance" className="daybar">
         {store && <input type="hidden" name="store" value={store.id} />}
@@ -77,6 +78,8 @@ export default async function AttendancePage({ searchParams }: Props) {
           : <span className="btn plain off" aria-hidden><Icon name="next" /></span>}
         {day !== today && <Link className="btn plain" href={link(today)}>Today</Link>}
       </Form>
+      {canCorrect && <div className="end wide"><AddRecordButton key={day + store?.id} label="Add a missing record" day={day} employees={options} locations={stores} storeId={store?.id} /></div>}
+      </div>
 
       <div className="stats">
         {day === today && <div><strong>{atWork}</strong>At work now</div>}
@@ -145,7 +148,7 @@ export default async function AttendancePage({ searchParams }: Props) {
           <p>{absent.map((p) => `${p.first_name} ${p.last_name}`).join(", ")}</p>
         </details>
       )}
-      {canCorrect && <div className="row"><AddRecordButton key={day + store?.id} label="Add a missing record" day={day} employees={options} locations={stores} storeId={store?.id} /></div>}
+      {canCorrect && <div className="row phone"><AddRecordButton key={day + store?.id} label="Add a missing record" day={day} employees={options} locations={stores} storeId={store?.id} /></div>}
     </>
   );
 }

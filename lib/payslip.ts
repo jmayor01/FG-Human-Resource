@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { BENEFITS, centavos, peso, type Benefit } from "./pay";
+import { getAdvances, settle } from "./advances";
+import { BENEFITS, centavos, peso, shiftPay, type Benefit } from "./pay";
 import { getReport, type Range, type Shift } from "./report";
 
 /** Rows with a quantity and an amount. A minus amount is taken off the gross pay. */
@@ -29,9 +30,11 @@ export type Slip = {
   time: { name: string; training: string; basic: string; amount: number | null }[];
   extras: { name: string; amount: number | null }[];
   deductions: { name: string; amount: number | null }[];
+  /** Pay for time worked at the normal wage, for the 13th month pay. Holiday extra and overtime are not in it. */
+  base: number;
   gross: number; compensation: number; deducted: number; net: number;
 };
-export type SlipRow = { id: string; employee_id: string; from_day: string; to_day: string; entries: Entries; final: Slip | null; finished_at: string | null };
+export type SlipRow = { id: string; employee_id: string; from_day: string; to_day: string; entries: Entries; final: Slip | null; finished_at: string | null; paid_on: string | null };
 type Person = { id: string; employee_no: string; first_name: string; last_name: string };
 type Kind = "training" | "basic";
 
@@ -69,13 +72,15 @@ export function buildSlip(person: Person, range: Range, shifts: Shift[], types: 
   ];
   const money = (list: readonly { key: string; name: string }[]) => list.map(({ key, name }) => ({ name, amount: entries[key] || null }));
   const extras = money(EXTRAS), deductions = money(DEDUCTIONS);
+  const base = paid.reduce((sum, s) => sum + shiftPay(s.minutes!, s.rate!), 0)
+    + (entries.sick ?? 0) + (entries.vacation ?? 0) - (entries.late ?? 0) - (entries.undertime ?? 0) - (entries.absent ?? 0);
   const gross = total(time), compensation = total(extras), deducted = total(deductions);
   // The store with the most hours first.
   const stores = [...Map.groupBy(shifts, (s) => s.store)].sort((a, b) => b[1].length - a[1].length).map(([name]) => name).join(", ");
   return {
     no: person.employee_no, name: `${person.first_name} ${person.last_name}`, ...range, stores,
     training: some(minutes(paid, "training")), basic: some(minutes(paid, "basic")),
-    time, extras, deductions, gross, compensation, deducted, net: gross + compensation - deducted,
+    time, extras, deductions, base, gross, compensation, deducted, net: gross + compensation - deducted,
   };
 }
 
@@ -93,46 +98,66 @@ export function slipProblems(shifts: Shift[], slip: Slip): string[] {
 
 /** Everything needed for the payslips of these dates, for all employees or one. Only for HR and super admins. */
 export async function getSlips(supabase: SupabaseClient, range: Range, employeeId?: string) {
-  const people = supabase.from("employees").select("id, employee_no, first_name, last_name, status").order("last_name").order("first_name");
-  // Payslips that touch these dates, and for one employee all those that end in the same month.
-  const rows = supabase.from("payslips").select("id, employee_id, from_day, to_day, entries, final, finished_at");
-  const [employees, slips, types, totals] = await Promise.all([
+  const month = range.to.slice(0, 7);
+  const people = supabase.from("employees").select("id, employee_no, first_name, last_name, position, status").order("last_name").order("first_name");
+  const rows = supabase.from("payslips").select("id, employee_id, from_day, to_day, entries, final, finished_at, paid_on");
+  const monthly = supabase.from("payslips").select("employee_id, from_day, to_day, entries").gte("to_day", `${month}-01`).lt("to_day", nextMonth(month));
+  const shared = supabase.from("benefits").select("employee_id, kind, employee_share");
+  const [employees, slips, inMonth, benefits, types, totals, advances] = await Promise.all([
     employeeId ? people.eq("id", employeeId) : people,
     (employeeId ? rows.eq("employee_id", employeeId) : rows).lte("from_day", range.to).gte("to_day", range.from).returns<SlipRow[]>(),
+    (employeeId ? monthly.eq("employee_id", employeeId) : monthly).returns<SlipRow[]>(),
+    (employeeId ? shared.eq("employee_id", employeeId) : shared).returns<(Benefit & { employee_id: string })[]>(),
     supabase.from("holiday_types").select("name").order("percent", { ascending: false }).order("name"),
     getReport(supabase, range.from, range.to, true),
+    getAdvances(supabase, employeeId),
   ]);
-  const error = employees.error ?? slips.error ?? types.error;
+  const error = employees.error ?? slips.error ?? inMonth.error ?? benefits.error ?? types.error;
   if (error) throw error;
   const typeNames = types.data!.map((t) => t.name as string);
+  const isThis = (s: SlipRow) => s.from_day === range.from && s.to_day === range.to;
+
   return employees.data!.map((person) => {
     const shifts = totals.find((t) => t.id === person.id)?.shifts ?? [];
     const mine = slips.data!.filter((s) => s.employee_id === person.id);
-    const row = mine.find((s) => s.from_day === range.from && s.to_day === range.to);
+    const row = mine.find(isThis);
+    // Each monthly contribution, and how much of it other payslips that end in this month already took.
+    const shares = Object.fromEntries(BENEFITS.map(({ kind }) => [kind, {
+      share: centavos(benefits.data!.find((b) => b.employee_id === person.id && b.kind === kind)?.employee_share ?? 0),
+      already: inMonth.data!.reduce((sum, s) => sum + (s.employee_id === person.id && !isThis(s) ? s.entries[kind] ?? 0 : 0), 0),
+    }]));
+    // Without what this payslip itself takes.
+    const advance = settle(advances.byEmployee.get(person.id) ?? [], (advances.taken.get(person.id) ?? 0) - (row?.entries.cash ?? 0), range.to);
+    const entries: Entries = row?.entries ?? Object.fromEntries([
+      ...Object.entries(shares).map(([kind, s]) => [kind, Math.max(0, s.share - s.already)] as const), ["cash", advance.due] as const,
+    ].filter(([, amount]) => amount > 0));
+    const build = (typed: Entries) => buildSlip(person, range, shifts, typeNames, typed);
+    const now = build(entries);
     return {
-      person, shifts, row, others: mine.filter((s) => s !== row),
-      build: (entries: Entries) => buildSlip(person, range, shifts, typeNames, entries),
+      person, shifts, row, others: mine.filter((s) => s !== row), shares, owed: advance.balance, entries, build,
+      /** As it would be with today's attendance. */
+      now,
+      /** The finished payslip, or how it looks now. */
+      slip: row?.final ?? now,
+      problems: [...slipProblems(shifts, now),
+        ...(!row?.final && (entries.cash ?? 0) > advance.balance ? ["The cash advance on it is more than what is left to repay."] : [])],
+      minutes: shifts.reduce((sum, s) => sum + (s.minutes ?? 0), 0),
     };
   });
 }
+export type Found = Awaited<ReturnType<typeof getSlips>>[number];
 
-/** The monthly contributions that no other payslip ending in this month has taken yet. */
-export async function getContributions(supabase: SupabaseClient, employeeId: string, range: Range) {
-  const month = range.to.slice(0, 7);
-  const [benefits, taken] = await Promise.all([
-    supabase.from("benefits").select("kind, employee_share").eq("employee_id", employeeId).returns<Pick<Benefit, "kind" | "employee_share">[]>(),
-    supabase.from("payslips").select("from_day, to_day, entries").eq("employee_id", employeeId)
-      .gte("to_day", `${month}-01`).lt("to_day", nextMonth(month)).returns<SlipRow[]>(),
-  ]);
-  if (benefits.error ?? taken.error) throw benefits.error ?? taken.error;
-  const others = taken.data!.filter((s) => s.from_day !== range.from || s.to_day !== range.to);
-  return Object.fromEntries(BENEFITS.map(({ kind }) => {
-    const share = centavos(benefits.data!.find((b) => b.kind === kind)?.employee_share ?? 0);
-    const already = others.reduce((sum, s) => sum + (s.entries[kind] ?? 0), 0);
-    return [kind, { share, already, left: Math.max(0, share - already) }];
-  }));
-}
-const nextMonth = (month: string) => {
+/** Those who belong on the payroll of these dates. */
+export const onPayroll = (all: Found[]) => all.filter((e) => e.shifts.length > 0 || e.row || e.others.length > 0 || e.person.status === "active");
+
+export type PayState = "paid" | "finished" | "other" | "fix" | "draft" | "ready" | "none";
+export const payState = (e: Found): PayState =>
+  e.row?.final ? (e.row.paid_on ? "paid" : "finished")
+  : !e.row && e.others.length > 0 ? "other"
+  : e.problems.length > 0 && (e.shifts.length > 0 || e.row) ? "fix"
+  : e.row ? "draft" : e.minutes > 0 ? "ready" : "none";
+
+export const nextMonth = (month: string) => {
   const [y, m] = month.split("-").map(Number);
   return `${m === 12 ? y + 1 : y}-${String((m % 12) + 1).padStart(2, "0")}-01`;
 };

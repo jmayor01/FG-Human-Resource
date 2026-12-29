@@ -1,15 +1,11 @@
 import type { NextRequest } from "next/server";
+import { csvFile, pesos } from "@/lib/csv";
 import { getReport, readRange, STATUS } from "@/lib/report";
 import { isHr } from "@/lib/roles";
 import { getStores } from "@/lib/stores";
 import { requireStaff } from "@/lib/supabase";
 import { manilaClock, manilaDate } from "@/lib/time";
 
-/** Quotes a value, and stops Excel from running one that looks like a formula. */
-const cell = (value: string | number) => {
-  const text = typeof value === "string" && /^[=+\-@\t\r]/.test(value) ? `'${value}` : String(value);
-  return `"${text.replace(/"/g, '""')}"`;
-};
 const decimal = (minutes: number) => (minutes / 60).toFixed(2);
 
 export async function GET(request: NextRequest) {
@@ -20,7 +16,6 @@ export async function GET(request: NextRequest) {
   const pay = asked.has("pay") && isHr(staff.role);
   const { store } = await getStores(supabase, asked.get("store"));
   const totals = await getReport(supabase, from, to, pay, store?.name);
-  const pesos = (amount?: number) => amount === undefined ? "" : (amount / 100).toFixed(2);
   const rows = daily
     ? [["Employee number", "Name", "Date", "Store", "Time in", "Time out", "Time out date", "Minutes", "Hours", "Note", ...(pay ? ["Wage type", "Hourly wage", "Holiday", "Holiday type", "Holiday %", "Basic pay", "Holiday extra", "Total pay"] : [])],
       ...totals.flatMap((t) => t.shifts.map((s) => [
@@ -34,12 +29,5 @@ export async function GET(request: NextRequest) {
       ...totals.map((t) => [t.no, t.name, store?.name ?? "All stores", from, to, t.days, t.minutes, decimal(t.minutes), t.problems,
         ...(pay ? [pesos(t.pay - t.holidayPay), pesos(t.holidayPay), pesos(t.pay), decimal(t.noWage)] : [])])];
   const place = store ? `${store.name.replace(/[^A-Za-z0-9]+/g, "-")}-` : "";
-  // The mark at the start makes Excel read names with ñ correctly.
-  return new Response(`\uFEFF${rows.map((row) => row.map(cell).join(",")).join("\r\n")}\r\n`, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="attendance-${place}${daily ? "daily" : "totals"}-${from}-to-${to}.csv"`,
-      "Cache-Control": "private, no-store",
-    },
-  });
+  return csvFile(`attendance-${place}${daily ? "daily" : "totals"}-${from}-to-${to}`, rows);
 }

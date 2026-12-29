@@ -28,7 +28,12 @@ export default async function HolidaysPage() {
   return (
     <>
       <h1>Holidays</h1>
-      <AddHolidayForm types={types.data!} />
+      <div className="split">
+      <aside>
+        <AddHolidayForm types={types.data!} />
+        <p className="muted">A shift counts for the day it started. Holiday pay for employees who did not work is not computed yet.</p>
+      </aside>
+      <div className="stack">
       <section className="card">
         <h2>Coming holidays</h2>
         {coming.length ? list(coming) : <p className="muted">None added yet.</p>}
@@ -52,7 +57,8 @@ export default async function HolidaysPage() {
         </ul>
         <TypeButton />
       </section>
-      <p className="muted">A shift counts for the day it started. Holiday pay for employees who did not work is not computed yet.</p>
+      </div>
+      </div>
     </>
   );
 }

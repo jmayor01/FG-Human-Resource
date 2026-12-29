@@ -30,7 +30,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <>
       <h1>{pay ? "Attendance and pay report" : "Attendance report"}</h1>
       <p>{store && <><strong>{store.name}</strong><br /></>}<strong>{longDay(from)}</strong> to <strong>{longDay(to)}</strong><span className="muted printonly"> · made {manilaTime(new Date().toISOString())}</span></p>
-      <div className="stack noprint">
+      <div className="toolbar noprint">
         <StorePicker stores={stores} store={store} />
         <PeriodPicker path="/reports" range={{ from, to }} keep={{ ...(pay && { pay: "1" }), ...(store && { store: store.id }) }} />
         {isHr(staff.role) && (
@@ -40,11 +40,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
       {totals.length === 0 ? <p className="card muted">No attendance{store && ` at ${store.name}`} in these dates.</p> : (
         <>
+          <div className="split">
+          <aside>
           {problems > 0 && (
             <p className="warning">
               <strong>{problems === 1 ? "1 record needs fixing." : `${problems} records need fixing.`}</strong>
               {" "}A time in or time out is missing, so those hours are not counted.
-              {isHr(staff.role) ? " Open the employee below and tap the date to add it." : " Ask HR to add it."}
+              {isHr(staff.role) ? " Open the employee in the list and tap the date to add it." : " Ask HR to add it."}
             </p>
           )}
           {pay && (
@@ -58,9 +60,19 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             </section>
           )}
           {sum("noWage") > 0 && (
-            <p className="warning"><strong>Some hours have no wage.</strong> They are not in the pay below. Set the wage, or an earlier start date, on the employee&apos;s page.</p>
+            <p className="warning"><strong>Some hours have no wage.</strong> They are not in the pay. Set the wage, or an earlier start date, on the employee&apos;s page.</p>
           )}
-          <table className="printonly">
+          <section className="card noprint">
+            <h2>Save or send this report</h2>
+            <div className="row">
+              <PrintButton />
+              <a className="btn plain" href={`/reports/download?${link({ from, to })}`}>Excel: totals</a>
+              <a className="btn plain" href={`/reports/download?${link({ from, to })}&daily=1`}>Excel: every day</a>
+            </div>
+          </section>
+          </aside>
+          <div className="stack">
+          <table className="printonly summary">
             <thead><tr><th>Employee</th><th className="num">Days</th><th className="num">Hours</th>{pay && <th className="num">Pay</th>}<th className="num">To fix</th></tr></thead>
             <tbody>
               {totals.map((t) => (
@@ -104,16 +116,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               </li>
             ))}
           </ul>
-          <section className="card noprint">
-            <h2>Save or send this report</h2>
-            <div className="row">
-              <PrintButton />
-              <a className="btn plain" href={`/reports/download?${link({ from, to })}`}>Excel: totals</a>
-              <a className="btn plain" href={`/reports/download?${link({ from, to })}&daily=1`}>Excel: every day</a>
-            </div>
-          </section>
           <p className="muted">Hours run from each time in to its time out. Breaks count as work unless the employee times out for them.
             {store && " A shift belongs to the store where it started. Hours at other stores are not in this report."}</p>
+          </div>
+          </div>
         </>
       )}
     </>

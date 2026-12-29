@@ -15,7 +15,8 @@ export default async function UsersPage() {
     <>
       <h1>Users</h1>
       <p className="muted">People who can sign in. Employees who only record attendance don&apos;t need a user:
-        add them under <Link href="/">Employees</Link>.</p>
+        add them under <Link href="/employees">Employees</Link>.</p>
+      <div className="split">
       <ul className="list">
         {data.map((u) => {
           const name = u.full_name || ROLE_NAME[u.role];
@@ -32,7 +33,8 @@ export default async function UsersPage() {
           );
         })}
       </ul>
-      <Disclosure label="Create a user" defaultOpen={data.length === 1}><CreateUserForm roles={roles} /></Disclosure>
+      <aside><Disclosure label="Create a user" defaultOpen={data.length === 1}><CreateUserForm roles={roles} /></Disclosure></aside>
+      </div>
     </>
   );
 }

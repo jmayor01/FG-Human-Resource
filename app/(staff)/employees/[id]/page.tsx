@@ -31,7 +31,7 @@ export default async function EmployeePage({ params, searchParams }: Props) {
 
   return (
     <>
-      <Link className="backlink" href="/"><Icon name="back" />Employees</Link>
+      <Link className="backlink" href="/employees"><Icon name="back" />Employees</Link>
       <div className="row person">
         <Avatar first={e.first_name} last={e.last_name} />
         <div>
@@ -45,6 +45,8 @@ export default async function EmployeePage({ params, searchParams }: Props) {
           {done === "face" && <Link href="/employees/new">Register another employee</Link>}
         </section>
       )}
+      <div className="split even">
+      <aside>
       <section className="card">
         <div className="row between">
           <h2>Face for attendance</h2>
@@ -77,8 +79,12 @@ export default async function EmployeePage({ params, searchParams }: Props) {
         )}
       </section>
       {isHr(staff.role) && <PayCard supabase={supabase} employeeId={e.id} dateHired={e.date_hired} />}
-      <h2>Details</h2>
-      <EmployeeForm id={e.id} locations={locations.data!} initial={e} />
+      </aside>
+      <div className="stack">
+        <h2>Details</h2>
+        <EmployeeForm id={e.id} locations={locations.data!} initial={e} />
+      </div>
+      </div>
     </>
   );
 }
