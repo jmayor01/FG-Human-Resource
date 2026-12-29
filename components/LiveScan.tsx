@@ -1,14 +1,14 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cameraError, openCamera } from "@/lib/camera";
-import { distance, faceProblem, loadFaceReader, MATCH_DISTANCE, type Box, type FaceSample } from "@/lib/face";
-import { blinkWatcher, jumped, loadEyeReader, type Sight } from "@/lib/liveness";
+import { distance, faceProblem, loadFaceReader, MATCH_DISTANCE, type FaceSample } from "@/lib/face";
+import { blinkWatcher, drawFace, jumped, loadEyeReader, type Sight } from "@/lib/liveness";
 
 /** Pictures needed to identify someone. At least one is taken at the blink. */
 const PICTURES = 3;
 /** Between readings before the blink, so there is time to see a blink. */
 const READ_EVERY_MS = 250;
-/** Without the blinks by then, the box turns red. */
+/** Without the blinks by then, the lines turn red. */
 const DOUBT_MS = 6_000;
 /** A face may be missed for this long, for example in one bad frame. */
 const LOST_MS = 400;
@@ -27,7 +27,8 @@ type Props = {
   onLeave: () => void;
 };
 
-type Mark = { box: Box; colour: "" | "good" | "bad"; label: string };
+type Mark = { box: Sight; colour: "" | "good" | "bad"; label: string };
+const LINES = { "": "#ffffff", good: "#22c55e", bad: "#ef4444" };
 
 /** The first reading on a page is slow, so it is done before anyone needs it. */
 let warm = false;
@@ -44,6 +45,7 @@ export function LiveScan(props: Props) {
   const latest = useRef(props);
   useEffect(() => { latest.current = props; });
   const videoRef = useRef<HTMLVideoElement>(null);
+  const linesRef = useRef<HTMLCanvasElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [prompt, setPrompt] = useState("Starting the camera…");
   const [mark, setMark] = useState<Mark | null>(null);
@@ -195,6 +197,11 @@ export function LiveScan(props: Props) {
     };
   }, [attempt]);
 
+  // Together with the label, before the browser shows either.
+  useLayoutEffect(() => {
+    if (linesRef.current) drawFace(linesRef.current, mark?.box, LINES[mark?.colour ?? ""]);
+  }, [mark]);
+
   // Nobody watches this device, so it recovers by itself.
   useEffect(() => {
     if (!error) return;
@@ -217,8 +224,9 @@ export function LiveScan(props: Props) {
       {!props.name && <p className="prompt" aria-live="polite">{prompt}</p>}
       <div className="camera" style={{ aspectRatio: ratio, width: `min(100%, ${(props.name ? 45 : 60) * ratio}vh)` }}>
         <video ref={videoRef} playsInline muted />
+        <canvas ref={linesRef} />
         {mark && box && (
-          // The picture is mirrored, so the box is measured from the right.
+          // Holds the label above the face. The picture is mirrored, so it is measured from the right.
           <div className={`box ${mark.colour}`} style={{
             right: `${(box.centreX - box.width / 2) * 100}%`, top: `${(box.centreY - box.height / 2) * 100}%`,
             width: `${box.width * 100}%`, height: `${box.height * 100}%`,

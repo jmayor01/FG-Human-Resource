@@ -7,7 +7,14 @@ export type Sight = Box & {
   at: number;
   /** How closed both eyes are, 0 open to 1 closed. */
   closed: number;
+  /** Points on the face, from 0 to 1 across the frame. */
+  points: { x: number; y: number }[];
 };
+
+type Lines = { start: number; end: number }[];
+/** Which points to join, known once the eye tracker has loaded. */
+let mesh: Lines = [];
+let features: Lines = [];
 
 let loading: Promise<(video: HTMLVideoElement) => Sight[]> | undefined;
 
@@ -16,6 +23,8 @@ export function loadEyeReader() {
   loading ??= (async () => {
     const url = "/face/vision.js";
     const vision: typeof Vision = await import(/* turbopackIgnore: true */ /* webpackIgnore: true */ url);
+    mesh = vision.FaceLandmarker.FACE_LANDMARKS_TESSELATION;
+    features = vision.FaceLandmarker.FACE_LANDMARKS_CONTOURS;
     const reader = await vision.FaceLandmarker.createFromOptions(
       await vision.FilesetResolver.forVisionTasks("/face/wasm"),
       {
@@ -31,7 +40,7 @@ export function loadEyeReader() {
         const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
         const eye = (name: string) => faceBlendshapes[i]?.categories.find((c) => c.categoryName === name)?.score ?? 0;
         return {
-          at,
+          at, points,
           centreX: (left + right) / 2, centreY: (top + bottom) / 2, width: right - left, height: bottom - top,
           closed: Math.min(eye("eyeBlinkLeft"), eye("eyeBlinkRight")),
         };
@@ -42,6 +51,31 @@ export function loadEyeReader() {
     throw error;
   });
   return loading;
+}
+
+/** Draws the lines between the points of a face, or clears them. The canvas covers the video. */
+export function drawFace(canvas: HTMLCanvasElement, face: Sight | undefined, colour: string) {
+  const sharp = Math.min(devicePixelRatio, 2);
+  const width = Math.round(canvas.clientWidth * sharp), height = Math.round(canvas.clientHeight * sharp);
+  // Setting the size clears the canvas, but is slow to do for every frame.
+  if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+  const pen = canvas.getContext("2d")!;
+  pen.clearRect(0, 0, width, height);
+  if (!face) return;
+  const join = (lines: Lines, thick: number, opacity: number) => {
+    pen.beginPath();
+    for (const { start, end } of lines) {
+      pen.moveTo(face.points[start].x * width, face.points[start].y * height);
+      pen.lineTo(face.points[end].x * width, face.points[end].y * height);
+    }
+    pen.lineWidth = thick * sharp;
+    pen.globalAlpha = opacity;
+    pen.stroke();
+  };
+  pen.strokeStyle = colour;
+  pen.lineCap = "round";
+  join(mesh, 0.75, 0.55);
+  join(features, 2.25, 1);
 }
 
 /** True when this can't be the same face a moment later, such as one photo swapped for another. */
