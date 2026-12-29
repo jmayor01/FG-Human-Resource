@@ -224,7 +224,7 @@ export function LiveScan(props: Props) {
   const box = mark?.box;
   return (
     <div className="stage" hidden={props.paused}>
-      {/* Covers the stage. The lines and the label share its size, so they stay on the face. */}
+      {/* Covers an upright stage, and fits inside a wide one. The lines and the label share its size, so they stay on the face. */}
       <div className="camera" style={{ "--ratio": ratio } as CSSProperties}>
         <video ref={videoRef} playsInline muted />
         <canvas ref={linesRef} />

@@ -1,6 +1,12 @@
+/** A wide screen asks for the wide picture laptop cameras give, whole: a squarer one is cut from it, which looks zoomed in. */
 export const openCamera = () => navigator.mediaDevices.getUserMedia({
   audio: false,
-  video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 } },
+  video: {
+    facingMode: "user",
+    ...(matchMedia("(orientation: landscape)").matches
+      ? { width: { ideal: 1280 }, height: { ideal: 720 }, resizeMode: { ideal: "none" } }
+      : { width: { ideal: 1280 }, height: { ideal: 960 } }),
+  },
 });
 
 export function cameraError(error: unknown): string {

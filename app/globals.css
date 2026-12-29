@@ -205,6 +205,8 @@ main.kiosk > .sheet { margin: auto auto max(.75rem, env(safe-area-inset-bottom))
 .btn.glass { background: #000a; border-color: #fff; color: #fff; }
 /* Beside the face where there is room for it. */
 @media (orientation: landscape) {
+  /* The whole picture. Filling a wide window would cut off its top and bottom, like a zoom. */
+  .stage .camera { width: min(100cqw, 100cqh * var(--ratio)); }
   main.kiosk > .sheet { width: min(26rem, 34vw); margin: auto 1.25rem auto auto; }
 }
 /* Small phones: the form fits without scrolling. */
