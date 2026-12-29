@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { enrollFace } from "@/app/employees/actions";
 import { CONSENT_NOTICE } from "@/lib/consent";
@@ -7,6 +8,7 @@ import type { FaceSample } from "@/lib/face";
 import { FaceCapture } from "./FaceCapture";
 
 export function FaceEnrollment({ employeeId }: { employeeId: string }) {
+  const router = useRouter();
   const [signedName, setSignedName] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -19,8 +21,10 @@ export function FaceEnrollment({ employeeId }: { employeeId: string }) {
     setSaving(true);
     setError(null);
     try {
-      // On success the server sends the browser to the employee page.
-      setError((await enrollFace(employeeId, signedName, samples)) ?? null);
+      const problem = await enrollFace(employeeId, signedName, samples);
+      // Stays on "Saving…" until the employee page opens, so it can't be saved twice.
+      if (!problem) return router.push(`/employees/${employeeId}`);
+      setError(problem);
     } catch {
       setError("Couldn't reach the server. Check the connection and try again.");
     }

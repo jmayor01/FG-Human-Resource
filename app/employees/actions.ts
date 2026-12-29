@@ -56,7 +56,8 @@ export async function enrollFace(employeeId: string, signedName: string, samples
   });
   if (error) return "Couldn't save the face. Check the connection and try again.";
   revalidatePath("/");
-  redirect(`/employees/${employeeId}`);
+  revalidatePath(`/employees/${employeeId}`);
+  return null;
 }
 
 export async function withdrawConsent(employeeId: string): Promise<string | null> {
