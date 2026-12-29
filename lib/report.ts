@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getHolidays, getRates, rateOn, shiftPay, type Holiday, type Rate } from "./pay";
+import {
+  BREAK_MINUTES, DAY_MINUTES, getHolidays, getRates, HOLIDAY_OVERTIME_PERCENT, OVERTIME_PERCENT, rateOn, shiftPay, type Holiday, type Rate,
+} from "./pay";
 import { addDays, manilaDate } from "./time";
 
 /** One time in with its time out, or a record whose partner is missing. */
@@ -14,16 +16,19 @@ export type Shift = {
   timeOut: string | null;
   minutes: number | null;
   status: "ok" | "working" | "no_out" | "no_in";
+  /** How many of the minutes are overtime. */
+  overtime: number;
   /** Only when pay was asked for. Without one, no wage was set for that day. */
   rate?: Rate;
   holiday?: Holiday;
-  /** In centavos. With the holiday part, which is also given apart. */
+  /** In centavos. With the holiday extra and the pay for overtime, which are also given apart. */
   pay?: number;
   holidayPay?: number;
+  overtimePay?: number;
 };
-export type Total = { id: string; no: string; name: string; days: number; minutes: number; problems: number; shifts: Shift[];
-  /** Pay in centavos, how much of it is extra for holidays, and the minutes left out of it because no wage was set for that day. */
-  pay: number; holidayPay: number; noWage: number };
+export type Total = { id: string; no: string; name: string; days: number; minutes: number; overtime: number; problems: number; shifts: Shift[];
+  /** Pay in centavos, how much of it is extra for holidays and pay for overtime, and the minutes left out of it because no wage was set for that day. */
+  pay: number; holidayPay: number; overtimePay: number; noWage: number };
 
 export const STATUS = { ok: "", working: "Still working", no_out: "No time out", no_in: "No time in" };
 
@@ -64,7 +69,22 @@ export function readRange(asked: { from?: string; to?: string }) {
 export async function getShifts(supabase: SupabaseClient, from: string, to: string): Promise<Shift[]> {
   const { data, error } = await supabase.rpc("attendance_report", { p_from: from, p_to: to });
   if (error) throw error;
+  for (const day of Map.groupBy(data as Shift[], (s) => `${s.employeeId} ${s.day}`).values()) markOvertime(day);
   return data;
+}
+
+/**
+ * Marks the time after a normal day as overtime, on the last shifts of one employee's day.
+ * A normal day has the break in it, so a break that was timed out for makes it that much shorter.
+ */
+function markOvertime(day: Shift[]) {
+  const done = day.filter((s) => s.minutes !== null);
+  const away = done.slice(1).reduce((sum, s, i) => sum + (Date.parse(s.timeIn!) - Date.parse(done[i].timeOut!)) / 60000, 0);
+  let left = DAY_MINUTES - Math.min(BREAK_MINUTES, Math.floor(away));
+  for (const shift of day) {
+    shift.overtime = Math.max(0, (shift.minutes ?? 0) - left);
+    left = Math.max(0, left - (shift.minutes ?? 0));
+  }
 }
 
 /** With pay, only for HR and super admins. A store limits it to shifts that started there. */
@@ -78,18 +98,24 @@ export async function getReport(supabase: SupabaseClient, from: string, to: stri
   for (const shift of shifts) {
     if (store && shift.store !== store) continue;
     const total = totals.get(shift.employeeId)
-      ?? { id: shift.employeeId, no: shift.employeeNo, name: shift.name, days: 0, minutes: 0, problems: 0, shifts: [], pay: 0, holidayPay: 0, noWage: 0 };
+      ?? { id: shift.employeeId, no: shift.employeeNo, name: shift.name, days: 0, minutes: 0, overtime: 0, problems: 0, shifts: [], pay: 0, holidayPay: 0, overtimePay: 0, noWage: 0 };
     totals.set(shift.employeeId, total);
     total.shifts.push(shift);
     total.minutes += shift.minutes ?? 0;
+    total.overtime += shift.overtime;
     shift.holiday = holidayOn.get(shift.day);
     if (withPay && shift.minutes !== null) {
       shift.rate = rateOn(wages.get(shift.employeeId) ?? [], shift.day);
       if (shift.rate) {
-        shift.pay = shiftPay(shift.minutes, shift.rate, shift.holiday?.percent);
-        shift.holidayPay = shift.pay - shiftPay(shift.minutes, shift.rate);
+        const normal = shift.minutes - shift.overtime, percent = shift.holiday?.percent ?? 100;
+        const extra = shift.holiday ? HOLIDAY_OVERTIME_PERCENT : OVERTIME_PERCENT;
+        const pay = shiftPay(normal, shift.rate, percent);
+        shift.holidayPay = pay - shiftPay(normal, shift.rate);
+        shift.overtimePay = shiftPay(shift.overtime, shift.rate, (percent * (100 + extra)) / 100);
+        shift.pay = pay + shift.overtimePay;
         total.pay += shift.pay;
         total.holidayPay += shift.holidayPay;
+        total.overtimePay += shift.overtimePay;
       } else total.noWage += shift.minutes;
     }
     if (shift.status === "no_in" || shift.status === "no_out") total.problems += 1;

@@ -30,7 +30,7 @@ export default async function ContributionsPage({ searchParams }: { searchParams
               </section>
             ))}
           </div>
-          {short && <p className="warning">Amounts marked * are different from the employee&apos;s monthly amount. For example, only one of two payslips of the month is finished.</p>}
+          {short && <p className="warning">Amounts marked * are different from the amount for this month. For example, an amount was changed on a payslip.</p>}
           <div className="scroll" tabIndex={0} role="region" aria-label="Contributions by employee">
             <table className="plain">
               <thead>
@@ -52,7 +52,7 @@ export default async function ContributionsPage({ searchParams }: { searchParams
               <tfoot><tr><td>Total</td>{BENEFITS.flatMap((b, i) => [<td key={b.kind}></td>, <td key={`${b.kind}e`} className="num">{peso(sum(i, "employee"))}</td>, <td key={`${b.kind}c`} className="num">{peso(sum(i, "company"))}</td>])}</tr></tfoot>
             </table>
           </div>
-          <p className="muted">The employee part is what finished payslips that end in this month took. The company part is the monthly amount on the employee&apos;s page now.</p>
+          <p className="muted">The employee part is what finished payslips that end in this month took. The company part is computed from the pay on those payslips, or it is the monthly amount set on the employee&apos;s page.</p>
         </>
       )}
     </>

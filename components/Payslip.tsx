@@ -38,6 +38,15 @@ export function Payslip({ slip, draft }: { slip: Slip; draft?: boolean }) {
           </table>
           <p className="sum"><span>Total gross pay</span><span>{money(slip.gross)}</span></p>
         </section>
+        {slip.byStore && slip.byStore.length > 0 && (
+          <section className="places">
+            <h3>Hours per store</h3>
+            <table>
+              <thead><tr><th></th><th className="num">Regular</th><th className="num">Holiday</th><th className="num">OT</th><th className="num">Total</th></tr></thead>
+              <tbody>{slip.byStore.map((s) => <tr key={s.name}><td>{s.name}</td>{[s.regular, s.holiday, s.overtime, s.total].map((h, i) => <td className="num" key={i}>{h || "–"}</td>)}</tr>)}</tbody>
+            </table>
+          </section>
+        )}
         {part("Compensation", slip.extras, "Total compensation", slip.compensation)}
         {part("Deductions", slip.deductions, "Total deduction", slip.deducted)}
       </div>

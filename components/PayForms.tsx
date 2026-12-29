@@ -51,7 +51,7 @@ export function BenefitsForm({ employeeId, saved }: { employeeId: string; saved:
   const [state, submit, pending] = useKeptForm(saveBenefits.bind(null, employeeId), null, (r) => !!r?.error);
   const money = (name: string, label: string, value?: number | null) => (
     <label className="field">{label}
-      <input name={name} type="number" inputMode="decimal" min="0" max="999999" step="0.01" defaultValue={value?.toFixed(2) ?? ""} placeholder="0.00" autoComplete="off" />
+      <input name={name} type="number" inputMode="decimal" min="0" max="999999" step="0.01" defaultValue={value?.toFixed(2) ?? ""} placeholder="Computed" autoComplete="off" />
     </label>
   );
   return (

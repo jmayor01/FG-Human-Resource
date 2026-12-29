@@ -20,7 +20,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const link = (range: Range, withPay = pay) => `from=${range.from}&to=${range.to}${withPay ? "&pay=1" : ""}${store ? `&store=${store.id}` : ""}`;
   const totals = await getReport(supabase, from, to, pay, store?.name);
   const problems = totals.reduce((sum, t) => sum + t.problems, 0);
-  const sum = (key: "minutes" | "pay" | "holidayPay" | "noWage") => totals.reduce((total, t) => total + t[key], 0);
+  const sum = (key: "minutes" | "pay" | "holidayPay" | "overtimePay" | "noWage") => totals.reduce((total, t) => total + t[key], 0);
   // A shift past midnight ends on another date.
   const out = (s: Shift) => s.timeOut && (
     <>{manilaClock(s.timeOut)}{manilaDate(new Date(s.timeOut)) !== s.day && <><br /><span className="muted">next day</span></>}</>
@@ -56,7 +56,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 <strong className="money">{peso(sum("pay"))}</strong> <span className="muted">for {hours(sum("minutes") - sum("noWage"))}</span>
               </div>
               {sum("holidayPay") > 0 && <p>Includes <strong>{peso(sum("holidayPay"))}</strong> extra for holidays.</p>}
-              <p className="muted">Hours × hourly wage, with the percentage of <Link href="/holidays">holidays</Link>. Overtime and unpaid breaks are not computed. Contributions are on the <Link href={`/payslips?from=${from}&to=${to}`}>payslips</Link>.</p>
+              {sum("overtimePay") > 0 && <p>Includes <strong>{peso(sum("overtimePay"))}</strong> for overtime.</p>}
+              <p className="muted">Hours × hourly wage, with the percentage of <Link href="/holidays">holidays</Link>. Overtime is paid at 125%, or 130% of the holiday pay. Contributions are on the <Link href={`/payslips?from=${from}&to=${to}`}>payslips</Link>.</p>
             </section>
           )}
           {sum("noWage") > 0 && (
@@ -73,10 +74,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </aside>
           <div className="stack">
           <table className="printonly summary">
-            <thead><tr><th>Employee</th><th className="num">Days</th><th className="num">Hours</th>{pay && <th className="num">Pay</th>}<th className="num">To fix</th></tr></thead>
+            <thead><tr><th>Employee</th><th className="num">Days</th><th className="num">Hours</th><th className="num">Overtime</th>{pay && <th className="num">Pay</th>}<th className="num">To fix</th></tr></thead>
             <tbody>
               {totals.map((t) => (
-                <tr key={t.id}><td>{t.name} <span className="muted">{t.no}</span></td><td className="num">{t.days}</td><td className="num"><strong>{hours(t.minutes)}</strong></td>{pay && <td className="num">{peso(t.pay)}</td>}<td className="num">{t.problems || ""}</td></tr>
+                <tr key={t.id}><td>{t.name} <span className="muted">{t.no}</span></td><td className="num">{t.days}</td><td className="num"><strong>{hours(t.minutes)}</strong></td><td className="num">{t.overtime ? hours(t.overtime) : ""}</td>{pay && <td className="num">{peso(t.pay)}</td>}<td className="num">{t.problems || ""}</td></tr>
               ))}
             </tbody>
           </table>
@@ -88,7 +89,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <Avatar first={t.name.split(", ")[1] ?? ""} last={t.name} />
                     <span className="grow">
                       <strong>{t.name}</strong><br />
-                      <span className="muted">{t.no} · {t.days === 1 ? "1 day" : `${t.days} days`}</span>
+                      <span className="muted">{t.no} · {t.days === 1 ? "1 day" : `${t.days} days`}{t.overtime > 0 && ` · ${hours(t.overtime)} overtime`}</span>
                       {t.problems > 0 && <> <span className="tag warn">{t.problems} to fix</span></>}
                       {t.noWage > 0 && <> <span className="tag warn">{t.noWage === t.minutes ? "No wage set" : `${hours(t.noWage)} without a wage`}</span></>}
                     </span>
@@ -104,12 +105,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                           <td>{out(s) ?? "—"}</td>
                           <td className="num">
                             {s.minutes !== null ? hours(s.minutes) : <span className={s.status === "working" ? undefined : "bad"}>{STATUS[s.status]}</span>}
+                            {s.overtime > 0 && <><br /><span className="muted">{hours(s.overtime)} overtime</span></>}
                             {s.pay !== undefined && <><br /><span className="muted">{peso(s.pay)}</span></>}
                           </td>
                         </tr>
                       ))}
                     </tbody>
-                    <tfoot><tr><td colSpan={3}>Total{t.holidayPay > 0 && <><br /><span className="muted">{peso(t.holidayPay)} is holiday extra</span></>}</td><td className="num">{hours(t.minutes)}{pay && <><br />{peso(t.pay)}</>}</td></tr></tfoot>
+                    <tfoot><tr><td colSpan={3}>Total{t.holidayPay > 0 && <><br /><span className="muted">{peso(t.holidayPay)} is holiday extra</span></>}{t.overtimePay > 0 && <><br /><span className="muted">{peso(t.overtimePay)} is for overtime</span></>}</td><td className="num">{hours(t.minutes)}{pay && <><br />{peso(t.pay)}</>}</td></tr></tfoot>
                   </table>
                   {pay && <p className="noprint"><Link href={`/employees/${t.id}`}>Wage and benefits</Link></p>}
                 </details>
@@ -117,6 +119,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             ))}
           </ul>
           <p className="muted">Hours run from each time in to its time out. Breaks count as work unless the employee times out for them.
+            Overtime is the time after 9 hours in a day, with a 1 hour break in it.
             {store && " A shift belongs to the store where it started. Hours at other stores are not in this report."}</p>
           </div>
           </div>

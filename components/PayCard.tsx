@@ -43,11 +43,11 @@ export async function PayCard({ supabase, employeeId, dateHired }: Props) {
       )}
       <details className="more">
         <summary>SSS, PhilHealth and Pag-IBIG</summary>
-        <p className="muted">Amounts are in pesos per month, as given by SSS, PhilHealth and Pag-IBIG. Payslips deduct the employee&apos;s part.</p>
+        <p className="muted">Leave the amounts empty and payslips compute them from the month&apos;s pay. Type a monthly amount in pesos only to use that instead, or 0 for none.</p>
         <BenefitsForm employeeId={employeeId} saved={data} />
       </details>
-      {data.length > 0 && (
-        <p className="muted">Contributions each month: employee {peso(sum("employee_share"))}, company {peso(sum("company_share"))}</p>
+      {data.some((b) => b.employee_share !== null || b.company_share !== null) && (
+        <p className="muted">Set monthly amounts: employee {peso(sum("employee_share"))}, company {peso(sum("company_share"))}</p>
       )}
     </section>
   );

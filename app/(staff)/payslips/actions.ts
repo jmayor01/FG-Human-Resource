@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { peso } from "@/lib/pay";
+import { BENEFITS, peso } from "@/lib/pay";
 import { DEDUCTIONS, EXTRAS, getSlips, onPayroll, payState, readEntry, slipProblems, TIME_ROWS, type Entries } from "@/lib/payslip";
 import { readRange, type Range } from "@/lib/report";
 import { requireHr } from "@/lib/supabase";
@@ -24,6 +24,8 @@ export async function saveSlip(employeeId: string, asked: Range, _: FormResult, 
   const wrong = TIME_ROWS.map((r) => read(`${r.key}_qty`, r.name) ?? read(r.key, r.name))
     .concat([...EXTRAS, ...DEDUCTIONS].map((r) => read(r.key, r.name))).find((e) => e);
   if (wrong) return { error: wrong };
+  // Those that HR didn't type are computed below.
+  for (const { kind } of BENEFITS) if (form.get(`${kind}_own`) === "1") entries[`${kind}_own`] = 1;
 
   const [found] = await getSlips(supabase, range, employeeId);
   if (!found) return { error: "This employee no longer exists." };
@@ -34,12 +36,12 @@ export async function saveSlip(employeeId: string, asked: Range, _: FormResult, 
       ? `Only ${peso(found.owed)} of cash advances is left to repay.`
       : "This employee has no cash advance to repay. Record it under Cash advances first." };
   }
-  const slip = found.build(entries);
+  const { entries: complete, slip } = found.build(entries);
   if (finish) {
     const [problem] = slipProblems(found.shifts, slip);
     if (problem) return { error: `Not finished. ${problem}` };
   }
-  const values = { entries, final: finish ? slip : null };
+  const values = { entries: complete, final: finish ? slip : null };
   const { data, error } = found.row
     ? await supabase.from("payslips").update(values).eq("id", found.row.id).select("id")
     : await supabase.from("payslips").insert({ employee_id: employeeId, from_day: range.from, to_day: range.to, ...values }).select("id");

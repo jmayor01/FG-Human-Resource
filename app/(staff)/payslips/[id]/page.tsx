@@ -20,7 +20,7 @@ export default async function PayslipPage({ params, searchParams }: Props) {
   const [all, rates] = await Promise.all([getSlips(supabase, range), getRates(supabase, id)]);
   const found = all.find((e) => e.person.id === id);
   if (!found) notFound();
-  const { person, row, others, now, entries, shares, owed } = found;
+  const { person, row, others, now, entries, month, owed } = found;
   // The same order as on the payroll page.
   const list = onPayroll(all), at = list.indexOf(found);
   const step = (e: typeof found | undefined, label: string) => e
@@ -46,7 +46,7 @@ export default async function PayslipPage({ params, searchParams }: Props) {
           {row?.final ? (
             <p className="success noprint">Finished on {manilaTime(row.finished_at!)}. It stays like this, also if attendance or wages change.{row.paid_on && <strong>Paid on {longDay(row.paid_on)}.</strong>}</p>
           ) : null}
-          {changed && <p className="warning noprint"><strong>Attendance, wages or holidays changed after this was finished.</strong> Reopen it to use the new numbers.</p>}
+          {changed && <p className="warning noprint"><strong>Attendance, wages, holidays or the overtime rules changed after this was finished.</strong> Reopen it to use the new numbers.</p>}
           {row?.final ? (
             <>
               <div className="row noprint">
@@ -58,7 +58,7 @@ export default async function PayslipPage({ params, searchParams }: Props) {
             </>
           ) : (
             <SlipEditor key={`${id} ${range.from} ${range.to}`} person={person} range={range} shifts={found.shifts} types={found.typeNames}
-              wage={centavos(rateOn(rates, range.to)?.hourly_rate ?? 0)} entries={entries} shares={shares} owed={owed} draftId={row?.id} />
+              wage={centavos(rateOn(rates, range.to)?.hourly_rate ?? 0)} entries={entries} month={month} owed={owed} draftId={row?.id} />
           )}
         </>
       )}
