@@ -20,7 +20,8 @@ Pag-IBIG details.
 | See and change wages, benefits, holidays and pay | yes | yes | - |
 
 The database enforces these (`private.can_manage`, `private.is_hr`, `private.is_staff`).
-New users get a temporary password that they must change. Users are turned off, not deleted.
+New users get a temporary password that they must change, and an email that their account is ready,
+once `EMAIL_USER` and `EMAIL_PASSWORD` are set (see `.env.example`). The email never holds the password. Users are turned off, not deleted.
 Nobody can turn off their own account, so one Super Admin always stays active.
 
 **Approval PIN:** for when the camera can't recognise an employee. Staff create a 6 digit PIN
@@ -30,7 +31,7 @@ PIN entry on that device for 15 minutes.
 
 ## Attendance
 
-HR opens **Stores** on a phone or tablet and taps **Use this phone here**. That signs HR
+HR opens **Stores** on a phone or tablet and taps **Use this device here**. That signs HR
 out, and from then on the app opens on the scan screen, until HR disconnects it.
 Opening the scan screen also signs out any staff member who forgot to. The browser forgets
 the setup after 400 days at most, or when its site data is cleared.

@@ -1,10 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { authAdmin, temporaryPassword } from "@/lib/admin";
+import { emailNewUser, type Emailed } from "@/lib/email";
 import { canCreate, type Role } from "@/lib/roles";
 import { requireHr } from "@/lib/supabase";
 
-export type UserResult = { error?: string; email?: string; password?: string } | null;
+export type UserResult = { error?: string; email?: string; password?: string; emailed?: Emailed } | null;
 
 export async function createUser(_: UserResult, form: FormData): Promise<UserResult> {
   const { supabase, staff } = await requireHr();
@@ -29,8 +30,9 @@ export async function createUser(_: UserResult, form: FormData): Promise<UserRes
     await admin.deleteUser(data.user.id);
     return { error: "Couldn't create the user. Please try again." };
   }
+  const emailed = await emailNewUser({ email, name, role }, staff.full_name);
   revalidatePath("/users");
-  return { email, password };
+  return { email, password, emailed };
 }
 
 export async function resetPassword(userId: string): Promise<UserResult> {

@@ -10,6 +10,9 @@ function Result({ result }: { result: UserResult }) {
   if (!result?.password) return null;
   return (
     <div className="notebox" role="status">
+      {result.emailed === "sent" && <p><strong>We emailed them that their account is ready.</strong> The password is not in the email.</p>}
+      {result.emailed === "failed" && <p><strong>The account is ready, but the email could not be sent.</strong> Please tell them yourself.</p>}
+      {result.emailed === "off" && <p><strong>The account is ready. No email was sent, because email is not set up yet.</strong></p>}
       <p>Give these to the user privately. The password is shown only now, and they must change it when they first sign in.</p>
       <dl><dt>Email</dt><dd>{result.email}</dd><dt>Temporary password</dt><dd><code>{result.password}</code></dd></dl>
     </div>
