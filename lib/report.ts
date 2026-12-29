@@ -67,8 +67,8 @@ export async function getShifts(supabase: SupabaseClient, from: string, to: stri
   return data;
 }
 
-/** With pay, only for HR and super admins. */
-export async function getReport(supabase: SupabaseClient, from: string, to: string, withPay = false) {
+/** With pay, only for HR and super admins. A store limits it to shifts that started there. */
+export async function getReport(supabase: SupabaseClient, from: string, to: string, withPay = false, store?: string) {
   const [shifts, rates, holidays] = await Promise.all([
     getShifts(supabase, from, to), withPay ? getRates(supabase) : [], withPay ? getHolidays(supabase, from, to) : [],
   ]);
@@ -76,6 +76,7 @@ export async function getReport(supabase: SupabaseClient, from: string, to: stri
   const wages = Map.groupBy(rates, (r) => r.employee_id);
   const totals = new Map<string, Total>();
   for (const shift of shifts) {
+    if (store && shift.store !== store) continue;
     const total = totals.get(shift.employeeId)
       ?? { id: shift.employeeId, no: shift.employeeNo, name: shift.name, days: 0, minutes: 0, problems: 0, shifts: [], pay: 0, holidayPay: 0, noWage: 0 };
     totals.set(shift.employeeId, total);

@@ -46,6 +46,7 @@ the setup after 400 days at most, or when its site data is cleared.
   of the camera can't time out by accident.
 - Hours (`attendance_report`) run from each time in to its time out, in whole minutes, and
   belong to the day the shift started. Records without a partner count as no hours and are flagged.
+- Attendance and Reports show all stores or one. A shift belongs to the store where it started.
 - Records are never edited or deleted. HR cancels one, with a reason, and adds another.
 
 ## Pay and benefits

@@ -1,9 +1,11 @@
 import Form from "next/form";
 import Link from "next/link";
 import { Avatar } from "@/components/Icon";
+import { StorePicker } from "@/components/StorePicker";
 import { peso } from "@/lib/pay";
 import { getReport, latestPeriods, periodOf, PERIODS, readRange, STATUS, type Period, type Range, type Shift } from "@/lib/report";
 import { isHr } from "@/lib/roles";
+import { getStores } from "@/lib/stores";
 import { requireStaff } from "@/lib/supabase";
 import { hours, longDay, manilaClock, manilaDate, manilaTime, shortDay } from "@/lib/time";
 import { PrintButton } from "./PrintButton";
@@ -11,14 +13,15 @@ import { PrintButton } from "./PrintButton";
 /** A date without its weekday, such as Dec 1. */
 const monthDay = (day: string) => shortDay(day).split(", ")[1];
 
-export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; pay?: string }> }) {
+export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; pay?: string; store?: string }> }) {
   const { supabase, staff } = await requireStaff();
   const asked = await searchParams;
   const { from, to } = readRange(asked);
   // Off until asked for, so a report shown or printed for employees has no wages on it.
   const pay = isHr(staff.role) && asked.pay === "1";
-  const link = (range: Range, withPay = pay) => `from=${range.from}&to=${range.to}${withPay ? "&pay=1" : ""}`;
-  const totals = await getReport(supabase, from, to, pay);
+  const { stores, store } = await getStores(supabase, asked.store);
+  const link = (range: Range, withPay = pay) => `from=${range.from}&to=${range.to}${withPay ? "&pay=1" : ""}${store ? `&store=${store.id}` : ""}`;
+  const totals = await getReport(supabase, from, to, pay, store?.name);
   const isShown = (range: Range) => range.from === from && range.to === to;
   const kinds = Object.keys(PERIODS) as Period[];
   // Not one of these when other dates were chosen.
@@ -40,8 +43,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <h1>{pay ? "Attendance and pay report" : "Attendance report"}</h1>
-      <p><strong>{longDay(from)}</strong> to <strong>{longDay(to)}</strong><span className="muted printonly"> · made {manilaTime(new Date().toISOString())}</span></p>
+      <p>{store && <><strong>{store.name}</strong><br /></>}<strong>{longDay(from)}</strong> to <strong>{longDay(to)}</strong><span className="muted printonly"> · made {manilaTime(new Date().toISOString())}</span></p>
       <div className="stack noprint">
+        <StorePicker stores={stores} store={store} />
         <nav className="segments" aria-label="Pay period">
           {kinds.map((k) => (
             <Link key={k} href={`/reports?${link(periodOf(k, manilaDate()))}`} aria-current={k === kind ? "true" : undefined}>{PERIODS[k]}</Link>
@@ -52,6 +56,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <summary>Choose other dates</summary>
           <Form action="/reports" className="row dates" key={from + to}>
             {pay && <input type="hidden" name="pay" value="1" />}
+            {store && <input type="hidden" name="store" value={store.id} />}
             <label className="field">From<input type="date" name="from" defaultValue={from} required /></label>
             <label className="field">To<input type="date" name="to" defaultValue={to} required /></label>
             <button className="btn plain">Show</button>
@@ -62,7 +67,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         )}
       </div>
 
-      {totals.length === 0 ? <p className="card muted">No attendance in these dates.</p> : (
+      {totals.length === 0 ? <p className="card muted">No attendance{store && ` at ${store.name}`} in these dates.</p> : (
         <>
           {problems > 0 && (
             <p className="warning">
@@ -74,7 +79,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           {pay && (
             <section className="card">
               <div>
-                <span className="muted">Pay for everyone</span><br />
+                <span className="muted">{store ? `Pay for work at ${store.name}` : "Pay for everyone"}</span><br />
                 <strong className="money">{peso(sum("pay"))}</strong> <span className="muted">for {hours(sum("minutes") - sum("noWage"))}</span>
               </div>
               {sum("holidayPay") > 0 && <p>Includes <strong>{peso(sum("holidayPay"))}</strong> extra for holidays.</p>}
@@ -111,7 +116,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <tbody>
                       {t.shifts.map((s) => (
                         <tr key={s.timeIn ?? s.timeOut}>
-                          <td><Link href={`/attendance?day=${s.day}&who=${t.id}`}>{shortDay(s.day)}</Link><br /><span className="muted">{s.store}</span>{s.holiday && <><br /><span className="muted"><strong>{s.holiday.name}</strong> {s.holiday.percent}%</span></>}</td>
+                          <td><Link href={`/attendance?day=${s.day}&who=${t.id}${store ? `&store=${store.id}` : ""}`}>{shortDay(s.day)}</Link><br /><span className="muted">{s.store}</span>{s.holiday && <><br /><span className="muted"><strong>{s.holiday.name}</strong> {s.holiday.percent}%</span></>}</td>
                           <td>{s.timeIn ? manilaClock(s.timeIn) : "—"}</td>
                           <td>{out(s) ?? "—"}</td>
                           <td className="num">
@@ -136,7 +141,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               <a className="btn plain" href={`/reports/download?${link({ from, to })}&daily=1`}>Excel: every day</a>
             </div>
           </section>
-          <p className="muted">Hours run from each time in to its time out. Breaks count as work unless the employee times out for them.</p>
+          <p className="muted">Hours run from each time in to its time out. Breaks count as work unless the employee times out for them.
+            {store && " A shift belongs to the store where it started. Hours at other stores are not in this report."}</p>
         </>
       )}
     </>

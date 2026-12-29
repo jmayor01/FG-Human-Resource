@@ -12,11 +12,13 @@ type Props = {
   employees: Option[];
   locations: Option[];
   day: string;
+  /** The store to start with. */
+  storeId?: string;
   /** What is already known when a certain record is missing. */
   missing?: { employeeId: string; kind: "in" | "out"; locationId?: string };
 };
 
-export function AddRecordButton({ label, employees, locations, day, missing }: Props) {
+export function AddRecordButton({ label, employees, locations, day, storeId, missing }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, submit, pending] = useKeptForm(async (before: FormResult, form: FormData) => {
     const after = await addRecord(before, form);
@@ -43,7 +45,7 @@ export function AddRecordButton({ label, employees, locations, day, missing }: P
             <input name="at" type="datetime-local" defaultValue={`${day}T${missing?.kind === "out" ? "17" : "08"}:00`} required />
           </label>
           <label className="field">Store
-            <select name="location_id" required defaultValue={missing?.locationId ?? (locations.length === 1 ? locations[0].id : "")}>
+            <select name="location_id" required defaultValue={missing?.locationId ?? storeId ?? (locations.length === 1 ? locations[0].id : "")}>
               <option value="">Choose a store</option>
               {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
