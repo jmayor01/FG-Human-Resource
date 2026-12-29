@@ -114,7 +114,7 @@ export function SlipEditor({ person, range, shifts, types, wage, entries, month,
         <form onSubmit={submit} className="card noprint">
           <h2>Fill in the payslip</h2>
           <p className="muted">Hours, overtime, wages, holidays and contributions are computed from attendance. The payslip changes as you type. Amounts are in pesos.</p>
-          <p className="muted">Each full hour after 9 hours in a day, with a 1 hour break in it, is overtime: {100 + OVERTIME_PERCENT}% of the wage, or {100 + HOLIDAY_OVERTIME_PERCENT}% of the holiday pay. Minutes past the last full hour are not paid.</p>
+          <p className="muted">Breaks are not paid. Each full hour after 8 hours of work in a day is overtime: {100 + OVERTIME_PERCENT}% of the wage, or {100 + HOLIDAY_OVERTIME_PERCENT}% of the holiday pay. Minutes past the last full hour are not paid.</p>
           <fieldset>
             <legend>Compensation</legend>
             <div className="grid2">{EXTRAS.map((r) => amount(r.key, r.name, r.key === "adjustment" ? "Type a minus, such as -50, to take off." : undefined))}</div>

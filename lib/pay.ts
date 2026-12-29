@@ -41,9 +41,8 @@ export async function getHolidays(supabase: SupabaseClient, from: string, to: st
 export const shiftPay = (minutes: number, rate: Rate, percent = 100) =>
   Math.round((minutes * centavos(rate.hourly_rate) * percent) / 6000);
 
-/** A normal day at work, with the break in it. Time after that is overtime. */
-export const DAY_MINUTES = 9 * 60;
-export const BREAK_MINUTES = 60;
+/** A normal day of work. Breaks are not in it. Each full hour after that is overtime. */
+export const DAY_MINUTES = 8 * 60;
 /** What overtime adds to the pay of that day, in percent. */
 export const OVERTIME_PERCENT = 25;
 export const HOLIDAY_OVERTIME_PERCENT = 30;

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { approveByPin, identify, lockDevice, record, type KioskError, type Match } from "@/app/kiosk/actions";
+import { approveByPin, identify, lockDevice, record, type Choice, type KioskError, type Match } from "@/app/kiosk/actions";
 import { Icon } from "./Icon";
 import { hours, manilaClock, manilaDate, manilaTime, shortDay } from "@/lib/time";
 import { LiveScan } from "./LiveScan";
@@ -12,7 +12,7 @@ type View =
   | { at: "busy" }
   // live: the camera saw them, and stays on for the next person. photo: what it saw.
   | { at: "choose"; match: Match; live?: boolean; photo?: string; saving?: boolean }
-  | { at: "done"; kind: "in" | "out"; text: string; detail: string; before?: string; name: string; live?: boolean }
+  | { at: "done"; kind: "in" | "out"; text: string; bye: string; detail: string; before?: string; name: string; live?: boolean }
   | { at: "problem"; text: string };
 
 const PROBLEMS: Record<KioskError["error"], string> = {
@@ -25,7 +25,9 @@ const PROBLEMS: Record<KioskError["error"], string> = {
   duplicate: "Already recorded",
   server: "Couldn't reach the server. Nothing was recorded.",
 };
-const LABEL = { in: "Time in", out: "Time out" };
+/** What a record is called, and how to say that they made it. */
+const label = (kind: "in" | "out", isBreak: boolean) => (isBreak ? (kind === "out" ? "Break started" : "Break ended") : kind === "in" ? "Time in" : "Time out");
+const did = (kind: "in" | "out", isBreak: boolean) => (isBreak ? (kind === "out" ? "started your break" : "ended your break") : kind === "in" ? "timed in" : "timed out");
 
 export function Kiosk({ location, staffSignedIn }: { location: string; staffSignedIn: boolean }) {
   const [view, setView] = useState<View>({ at: "busy" });
@@ -73,17 +75,20 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
     }
   }
 
-  async function choose(match: Match, kind: "in" | "out" | "move", live?: boolean, photo?: string) {
+  async function choose(match: Match, kind: Choice, live?: boolean, photo?: string) {
     setView({ at: "choose", match, live, photo, saving: true });
     const result = await record(match.scanId, kind, photo).catch((): KioskError => ({ error: "server" }));
     if ("error" in result) {
       const at = result.at ? ` at ${manilaClock(result.at)}.` : "";
       return setView({ at: "problem", text: PROBLEMS[result.error] + at });
     }
-    const now = kind === "move" ? "in" : kind;
-    const detail = [match.name, manilaClock(result.at), result.minutes === null || kind === "move" ? location : `${hours(result.minutes)} worked`].join(" · ");
+    const now = kind === "move" ? "in" : kind === "break" ? "out" : kind;
+    const isBreak = kind === "break" || (kind === "in" && match.onBreak);
+    const what = result.minutes === null || kind === "move" ? location : `${hours(result.minutes)} ${isBreak ? "break" : "worked"}`;
+    const detail = [match.name, manilaClock(result.at), what].join(" · ");
+    const bye = kind === "break" ? "Scan again when you are back." : now === "in" ? (isBreak ? "Welcome back!" : "Have a good shift!") : "Thank you. Take care!";
     const before = kind === "move" ? `Timed out at ${match.openAt}, ${hours(result.minutes!)} worked.` : undefined;
-    setView({ at: "done", kind: now, text: `${LABEL[now]} recorded`, detail, before, name: match.name, live });
+    setView({ at: "done", kind: now, text: isBreak ? label(now, true) : `${label(now, false)} recorded`, bye, detail, before, name: match.name, live });
   }
 
   return (
@@ -144,7 +149,7 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
       {view.at === "choose" && view.match.wait && view.match.lastAt && (
         <section className={`card sheet done ${view.match.lastKind}`} role="status">
           <h1>{view.match.name}</h1>
-          <p><strong>You {view.match.lastKind === "in" ? "timed in" : "timed out"} at {manilaClock(view.match.lastAt)}.</strong></p>
+          <p><strong>You {did(view.match.lastKind!, view.match.lastBreak)} at {manilaClock(view.match.lastAt)}.</strong></p>
           <p>Nothing more to do. Next person, please.</p>
         </section>
       )}
@@ -155,8 +160,9 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
             <h1>{view.match.name}</h1>
             <p className="muted">
               {view.match.openAt ? <>You are still timed in at <strong>{view.match.openAt}</strong> since {manilaClock(view.match.lastAt!)}.</>
+                : view.match.onBreak ? <>You are on break since <strong>{manilaClock(view.match.lastAt!)}</strong>.</>
                 : view.match.lastKind && view.match.lastAt
-                ? `Last: ${LABEL[view.match.lastKind].toLowerCase()}, ${manilaTime(view.match.lastAt)}`
+                ? `Last: ${label(view.match.lastKind, view.match.lastBreak).toLowerCase()}, ${manilaTime(view.match.lastAt)}`
                 : "Welcome! This is your first record."}
             </p>
           </div>
@@ -166,9 +172,18 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
               <button className="btn big" disabled={view.saving} onClick={() => choose(view.match, "move", view.live, view.photo)}>Time in at {location}</button>
               <button className="btn plain" disabled={view.saving} onClick={() => choose(view.match, "out", view.live, view.photo)}>Time out only</button>
             </>
+          ) : view.match.onBreak ? (
+            <>
+              <button className="btn big" disabled={view.saving} onClick={() => choose(view.match, "in", view.live, view.photo)}>End break</button>
+              <button className="btn plain" disabled={view.saving} onClick={() => choose(view.match, "out", view.live, view.photo)}>Forgot to end it? Time out</button>
+            </>
+          ) : view.match.suggest === "out" ? (
+            <div className="two">
+              <button className="btn big rest" disabled={view.saving} onClick={() => choose(view.match, "break", view.live, view.photo)}>Start break</button>
+              <button className="btn big out" disabled={view.saving} onClick={() => choose(view.match, "out", view.live, view.photo)}>Time out</button>
+            </div>
           ) : (
-            <button className={`btn big ${view.match.suggest}`} disabled={view.saving}
-              onClick={() => choose(view.match, view.match.suggest, view.live, view.photo)}>{LABEL[view.match.suggest]}</button>
+            <button className="btn big in" disabled={view.saving} onClick={() => choose(view.match, "in", view.live, view.photo)}>Time in</button>
           )}
           {view.photo && <p className="muted">Your photo is saved with this record.</p>}
           <button className="linklike" disabled={view.saving} onClick={home}>That&apos;s not me</button>
@@ -179,7 +194,7 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
         <section className={`card sheet done ${view.kind}`} role="status">
           <span className="tick"><Icon name="check" /></span>
           <h1>{view.text}</h1><p>{view.detail}</p>{view.before && <p>{view.before}</p>}
-          <p>{view.kind === "in" ? "Have a good shift!" : "Thank you. Take care!"}</p>
+          <p>{view.bye}</p>
         </section>
       )}
 

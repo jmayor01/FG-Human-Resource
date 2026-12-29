@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAdvances, settle } from "./advances";
 import { BENEFITS, centavos, contribution, peso, shiftPay, type Benefit } from "./pay";
-import { getReport, type Range, type Shift } from "./report";
+import { atWork, getReport, isProblem, type Range, type Shift } from "./report";
 
 /** Rows with a quantity and an amount. A minus amount is taken off the gross pay. */
 export const TIME_ROWS = [
@@ -133,10 +133,11 @@ export function worth(row: (typeof TIME_ROWS)[number], quantity: number, wage: n
 /** Why a payslip can't be finished yet, in words for HR. */
 export function slipProblems(shifts: Shift[], slip: Slip): string[] {
   const count = (test: (s: Shift) => boolean) => shifts.filter(test).length;
-  const missing = count((s) => s.status === "no_in" || s.status === "no_out");
+  const missing = count(isProblem), breaks = count((s) => !!s.check);
   return [
-    missing > 0 && `${missing === 1 ? "1 time in or time out is" : `${missing} times in or out are`} missing, so those hours are not paid. Add them in Attendance.`,
-    count((s) => s.status === "working") > 0 && "This employee is timed in right now. Wait for the time out.",
+    missing > 0 && `${missing === 1 ? "1 record is" : `${missing} records are`} missing, so the hours are not right. Add them in Attendance.`,
+    breaks > 0 && `${breaks === 1 ? "1 full day has" : `${breaks} full days have`} no break logged. A manager checks this in Attendance, and then HR approves it.`,
+    count(atWork) > 0 && "This employee is timed in right now. Wait for the time out.",
     count((s) => s.minutes !== null && !s.rate) > 0 && "Some hours have no wage. Set it, or an earlier start date, on the employee's page.",
     slip.net < 0 && "The deductions are more than the pay.",
   ].filter((p) => p !== false);

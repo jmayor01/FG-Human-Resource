@@ -53,6 +53,10 @@ the setup after 400 days at most, or when its site data is cleared.
 - Hours (`attendance_report`) run from each time in to its time out, in whole minutes, and
   belong to the day the shift started. Records without a partner count as no hours and are flagged.
 - Attendance and Reports show all stores or one. A shift belongs to the store where it started.
+- Employees log their breaks at the store with **Start break** and **End break**. A break is a time out and a time in
+  with `is_break`. Work after a break counts for the day the shift started, also past midnight.
+- A full day (8 hours) without a break, or 30 minutes timed out, is flagged. A manager says when the break was or that
+  there was none, and then HR approves it or sends it back. Until then the payslip can't be finished.
 - Records are never edited or deleted. HR cancels one, with a reason, and adds another.
 
 ## Pay and benefits
@@ -61,8 +65,8 @@ HR and super admins set these on the employee's page. Managers can't read them, 
 
 - A wage counts from its start date. A raise is a new wage, so old reports keep the old one.
   Its type is basic or training, because the payslip will list those hours apart.
-- A normal day is 9 hours with a 1 hour break in it. Each full hour after that is overtime, at 125% of the
-  wage, or 130% of the holiday pay. Minutes past the last full hour of a day are shown, but not paid. Timing out for the break makes the normal day up to an hour shorter.
+- Breaks are not paid. Each full hour after 8 hours of work in a day is overtime, at 125% of the wage, or 130% of
+  the holiday pay. Minutes past the last full hour of a day are shown, but not paid.
 - **Show pay** in Reports adds pay: hours × the wage on the day the shift started. Each shift is
   rounded to the centavo, so the days add up to the total. Hours without a wage are flagged.
 - **Holidays** lists dates, types and the percentage of the wage paid for hours worked. A shift counts

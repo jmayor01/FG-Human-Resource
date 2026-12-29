@@ -49,6 +49,9 @@ dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
 progress { width: 100%; height: .75rem; accent-color: var(--brand); }
 .btn.big { min-height: 96px; font-size: 1.75rem; border-radius: 14px; }
 .btn.big.out { background: #1e40af; border-color: #1e40af; }
+.btn.big.rest { background: #92400e; border-color: #92400e; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.two .btn.big { font-size: 1.4rem; padding-inline: .5rem; }
 .card.done { background: var(--good-bg); border-color: var(--brand); padding: 1.75rem 1.25rem; justify-items: center; gap: .5rem; }
 .card.done.out { background: #e4eafc; border-color: #1e40af; }
 .tick { width: 4rem; height: 4rem; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; }
@@ -122,6 +125,7 @@ div.field label { font-weight: 600; }
 .success, .warning, .handover { padding: .85rem 1rem; border-radius: 8px; }
 .success { background: var(--good-bg); color: var(--brand); display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
 .warning, .handover { background: var(--warn-bg); color: var(--warn); }
+.warning .row { margin-top: .75rem; }
 .tag { white-space: nowrap; }
 .tag.warn { background: var(--warn-bg); color: var(--warn); }
 .avatar { flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--good-bg); color: var(--brand); display: grid; place-items: center; font-weight: 700; text-transform: uppercase; }
@@ -175,7 +179,7 @@ legend { font-weight: 700; padding: 0 .35rem; margin-left: -.35rem; }
 .pair > .field { align-content: start; }
 .total { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .report td, .report th { padding-right: .4rem; } .report .num { padding-right: 0; }
-.report td { white-space: nowrap; font-size: 1rem; } .report td .muted { white-space: normal; font-size: .9rem; }
+.report td { white-space: nowrap; font-size: 1rem; } .report td .muted { white-space: normal; font-size: .9rem; } .report td .bad { display: inline-block; white-space: normal; }
 .dates .field { flex: 1 1 9rem; }
 .row.dates { align-items: end; }
 .printonly { display: none; }

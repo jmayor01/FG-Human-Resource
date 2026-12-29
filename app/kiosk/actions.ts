@@ -8,8 +8,11 @@ export type Match = {
   name: string;
   lastKind: "in" | "out" | null;
   lastAt: string | null;
-  /** The only one they may record now. */
+  /** The last record was the start or end of a break. */
+  lastBreak: boolean;
+  /** What comes next. On a break a time in ends it. */
   suggest: "in" | "out";
+  onBreak: boolean;
   /** They recorded less than a minute ago. */
   wait: boolean;
   /** Their last time in never got a time out. */
@@ -43,7 +46,9 @@ export async function approveByPin(employeeNo: string, pin: string, reason: stri
   return call<Match>("kiosk_override", { p_employee_no: employeeNo, p_pin: pin.replace(/\s/g, ""), p_reason: reason });
 }
 
+export type Choice = "in" | "out" | "move" | "break";
+
 /** Moving times them out at the other store and in at this one. The photo is from the scan, as a JPEG in base64. */
-export async function record(scanId: string, kind: "in" | "out" | "move", photo?: string) {
+export async function record(scanId: string, kind: Choice, photo?: string) {
   return call<{ at: string; minutes: number | null }>("kiosk_record", { p_scan_id: scanId, p_kind: kind, p_photo: photo ?? null });
 }

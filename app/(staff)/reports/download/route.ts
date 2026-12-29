@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
     ? [["Employee number", "Name", "Date", "Store", "Time in", "Time out", "Time out date", "Minutes", "Hours", "Overtime hours", "Minutes not paid", "Note", ...(pay ? ["Wage type", "Hourly wage", "Holiday", "Holiday type", "Holiday %", "Basic pay", "Holiday extra", "Overtime pay", "Total pay"] : [])],
       ...totals.flatMap((t) => t.shifts.map((s) => [
         t.no, t.name, s.day, s.store, s.timeIn ? manilaClock(s.timeIn) : "", s.timeOut ? manilaClock(s.timeOut) : "",
-        s.timeOut ? manilaDate(new Date(s.timeOut)) : "", s.minutes ?? "", s.minutes === null ? "" : decimal(s.minutes), s.minutes === null ? "" : decimal(s.overtime), s.unpaid, STATUS[s.status],
+        s.timeOut ? manilaDate(new Date(s.timeOut)) : "", s.minutes ?? "", s.minutes === null ? "" : decimal(s.minutes), s.minutes === null ? "" : decimal(s.overtime), s.unpaid, s.check ? "No break logged" : STATUS[s.status],
         ...(pay ? [s.rate ? (s.rate.kind === "training" ? "Training" : "Basic") : "", s.rate?.hourly_rate.toFixed(2) ?? "",
           s.holiday?.name ?? "", s.holiday?.type.name ?? "", s.holiday?.percent ?? "",
           ...(s.pay === undefined ? ["", "", "", ""] : [pesos(s.pay - s.holidayPay! - s.overtimePay!), pesos(s.holidayPay), pesos(s.overtimePay), pesos(s.pay)])] : []),

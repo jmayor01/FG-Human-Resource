@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getHolidays, getRates, peso, rateOn } from "@/lib/pay";
 import { getSlips, onPayroll, payState } from "@/lib/payslip";
-import { getShifts, periodOf } from "@/lib/report";
+import { atWork, getShifts, isProblem, periodOf, STATUS } from "@/lib/report";
 import { isHr } from "@/lib/roles";
 import { getStores } from "@/lib/stores";
 import { requireStaff } from "@/lib/supabase";
@@ -24,9 +24,11 @@ export default async function OverviewPage() {
     hr ? getHolidays(supabase, today, addDays(today, 60)) : [],
   ]);
   if (employees.error) throw employees.error;
-  const working = shifts.filter((s) => s.status === "working");
+  const working = shifts.filter(atWork);
   const came = new Set(shifts.filter((s) => s.day === today).map((s) => s.employeeId)).size;
-  const broken = shifts.filter((s) => s.status === "no_in" || s.status === "no_out").reverse();
+  const broken = shifts.filter(isProblem).reverse();
+  // Each one only for those who can do the next step.
+  const breaks = shifts.filter((s) => (s.check?.state === "check" ? staff.role !== "hr" : s.check && hr)).reverse();
   const noFace = employees.data.filter((e) => e.face_templates.length === 0);
   const noWage = hr ? employees.data.filter((e) => !rateOn(rates.filter((r) => r.employee_id === e.id), today)) : [];
   const finished = payroll.filter((e) => e.row?.final);
@@ -50,15 +52,22 @@ export default async function OverviewPage() {
       <div className="cards">
         <section className="card">
           <h2>To do</h2>
-          {broken.length + noFace.length + noWage.length === 0 ? <p className="muted">Nothing needs fixing.</p> : (
+          {broken.length + breaks.length + noFace.length + noWage.length === 0 ? <p className="muted">Nothing needs fixing.</p> : (
             <ul className="records">
               {broken.slice(0, 6).map((s) => (
                 <li key={s.employeeId + (s.timeIn ?? s.timeOut)}>
-                  <span><strong>{s.name}</strong><br /><span className="muted">{s.status === "no_out" ? "No time out" : "No time in"} on {shortDay(s.day)}, {s.store}</span></span>
+                  <span><strong>{s.name}</strong><br /><span className="muted">{STATUS[s.status]} on {shortDay(s.day)}, {s.store}</span></span>
                   <Link className="linklike" href={`/attendance?day=${s.day}&who=${s.employeeId}`}>{hr ? "Fix" : "Open"}</Link>
                 </li>
               ))}
               {broken.length > 6 && <li><span>{broken.length - 6} more missing records in the last {LOOK_BACK} days</span><Link className="linklike" href="/reports">Reports</Link></li>}
+              {breaks.slice(0, 6).map((s) => (
+                <li key={`${s.employeeId}${s.day}`}>
+                  <span><strong>{s.name}</strong><br /><span className="muted">{s.check!.state === "check" ? "No break logged" : "Break to approve"} on {shortDay(s.day)}</span></span>
+                  <Link className="linklike" href={`/attendance?day=${s.day}&who=${s.employeeId}`}>{s.check!.state === "check" ? "Check" : "Approve"}</Link>
+                </li>
+              ))}
+              {breaks.length > 6 && <li><span>{breaks.length - 6} more days without a break logged</span><Link className="linklike" href="/reports">Reports</Link></li>}
               {noFace.length > 0 && <li><span><strong>{noFace.length} without a face scan</strong><br />{names(noFace)}</span><Link className="linklike" href="/employees">Open</Link></li>}
               {noWage.length > 0 && <li><span><strong>{noWage.length} without a wage</strong><br />{names(noWage)}</span><Link className="linklike" href={`/employees/${noWage[0].id}`}>Set</Link></li>}
             </ul>
@@ -70,7 +79,7 @@ export default async function OverviewPage() {
             <div key={store.id}>
               <strong>{store.name}</strong>
               <ul className="records">
-                {working.filter((w) => w.store === store.name).map((w) => <li key={w.employeeId}><span>{w.name}</span><span className="muted">since {manilaClock(w.timeIn!)}</span></li>)}
+                {working.filter((w) => w.store === store.name).map((w) => <li key={w.employeeId}><span>{w.name}</span><span className="muted">{w.status === "on_break" ? `on break since ${manilaClock(w.timeOut!)}` : `since ${manilaClock(w.timeIn!)}`}</span></li>)}
               </ul>
             </div>
           ))}

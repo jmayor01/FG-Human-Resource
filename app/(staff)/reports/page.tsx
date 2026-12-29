@@ -3,7 +3,7 @@ import { Avatar } from "@/components/Icon";
 import { PeriodPicker } from "@/components/PeriodPicker";
 import { StorePicker } from "@/components/StorePicker";
 import { peso } from "@/lib/pay";
-import { getReport, readRange, STATUS, type Range, type Shift } from "@/lib/report";
+import { atWork, getReport, readRange, STATUS, type Range, type Shift } from "@/lib/report";
 import { isHr } from "@/lib/roles";
 import { getStores } from "@/lib/stores";
 import { requireStaff } from "@/lib/supabase";
@@ -49,6 +49,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               {isHr(staff.role) ? " Open the employee in the list and tap the date to add it." : " Ask HR to add it."}
             </p>
           )}
+          {totals.some((t) => t.breaks > 0) && (
+            <p className="warning"><strong>Full days without a break: {totals.reduce((n, t) => n + t.breaks, 0)}.</strong> A manager checks each one in Attendance, and then HR approves it. Tap the date to open it.</p>
+          )}
           {pay && (
             <section className="card">
               <div>
@@ -91,6 +94,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                       <strong>{t.name}</strong><br />
                       <span className="muted">{t.no} · {t.days === 1 ? "1 day" : `${t.days} days`}{t.overtime > 0 && ` · ${hours(t.overtime)} overtime`}</span>
                       {t.problems > 0 && <> <span className="tag warn">{t.problems} to fix</span></>}
+                      {t.breaks > 0 && <> <span className="tag warn">{t.breaks === 1 ? "1 break" : `${t.breaks} breaks`} to check</span></>}
                       {t.noWage > 0 && <> <span className="tag warn">{t.noWage === t.minutes ? "No wage set" : `${hours(t.noWage)} without a wage`}</span></>}
                     </span>
                     <span className="total"><strong>{hours(t.minutes)}</strong>{pay && <><br />{peso(t.pay)}</>}</span>
@@ -104,7 +108,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                           <td>{s.timeIn ? manilaClock(s.timeIn) : "—"}</td>
                           <td>{out(s) ?? "—"}</td>
                           <td className="num">
-                            {s.minutes !== null ? hours(s.minutes) : <span className={s.status === "working" ? undefined : "bad"}>{STATUS[s.status]}</span>}
+                            {s.minutes !== null && hours(s.minutes)}{s.status !== "ok" && <>{s.minutes !== null && <br />}<span className={atWork(s) ? undefined : "bad"}>{STATUS[s.status]}</span></>}
+                            {s.check && <><br /><span className="bad">No break logged</span></>}
                             {s.overtime > 0 && <><br /><span className="muted">{hours(s.overtime)} overtime</span></>}
                             {s.pay !== undefined && <><br /><span className="muted">{peso(s.pay)}</span></>}
                           </td>
@@ -118,8 +123,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               </li>
             ))}
           </ul>
-          <p className="muted">Hours run from each time in to its time out. Breaks count as work unless the employee times out for them.
-            Overtime is each full hour after 9 hours in a day, with a 1 hour break in it. Minutes past the last full hour are not paid.
+          <p className="muted">Hours run from each time in to its time out. Breaks are not in the hours.
+            Overtime is each full hour after 8 hours of work in a day. Minutes past the last full hour are not paid.
             {store && " A shift belongs to the store where it started. Hours at other stores are not in this report."}</p>
           </div>
           </div>

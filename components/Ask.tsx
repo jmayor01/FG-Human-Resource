@@ -11,6 +11,8 @@ type Props = {
   danger?: boolean;
   /** Asks for a reason, with this as the question. */
   reason?: string;
+  /** More to fill in, kept by the caller. */
+  fields?: ReactNode;
   /** A word they have to type before they can go ahead. */
   typed?: string;
   /** Returns what went wrong, or nothing. */
@@ -18,7 +20,7 @@ type Props = {
 };
 
 /** A button that explains what will happen, and asks before it does it. */
-export function Ask({ label, className = "btn plain", title, children, confirm, danger, reason, typed, run }: Props) {
+export function Ask({ label, className = "btn plain", title, children, confirm, danger, reason, fields, typed, run }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [word, setWord] = useState("");
@@ -41,6 +43,7 @@ export function Ask({ label, className = "btn plain", title, children, confirm, 
         }}>
           <h2>{title}</h2>
           {children && <p>{children}</p>}
+          {fields}
           {reason && <label className="field">{reason}<input name="reason" maxLength={200} autoComplete="off" required /></label>}
           {typed && (
             <label className="field"><span>Type <strong>{typed}</strong> to confirm</span>
