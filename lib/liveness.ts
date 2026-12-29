@@ -7,6 +7,10 @@ export type Sight = Box & {
   at: number;
   /** How closed both eyes are, 0 open to 1 closed. */
   closed: number;
+  /** How far the mouth is open, 0 to 1. */
+  mouth: number;
+  /** How much the person smiles, 0 to 1. */
+  smile: number;
   /** Points on the face, from 0 to 1 across the frame. */
   points: { x: number; y: number }[];
 };
@@ -38,11 +42,12 @@ export function loadEyeReader() {
       return faceLandmarks.map((points, i): Sight => {
         const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
         const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
-        const eye = (name: string) => faceBlendshapes[i]?.categories.find((c) => c.categoryName === name)?.score ?? 0;
+        const score = (name: string) => faceBlendshapes[i]?.categories.find((c) => c.categoryName === name)?.score ?? 0;
         return {
           at, points,
           centreX: (left + right) / 2, centreY: (top + bottom) / 2, width: right - left, height: bottom - top,
-          closed: Math.min(eye("eyeBlinkLeft"), eye("eyeBlinkRight")),
+          closed: Math.min(score("eyeBlinkLeft"), score("eyeBlinkRight")),
+          mouth: score("jawOpen"), smile: (score("mouthSmileLeft") + score("mouthSmileRight")) / 2,
         };
       }).sort((a, b) => b.height - a.height);
     };
