@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { saveEmployee } from "@/app/(staff)/employees/actions";
 
 type Props = {
@@ -10,6 +10,10 @@ type Props = {
 
 export function EmployeeForm({ id, locations, initial }: Props) {
   const [state, action, pending] = useActionState(saveEmployee.bind(null, id ?? null), null);
+  // A warning about a name no longer applies once the name is changed. Saving checks the new one.
+  const [outdated, setOutdated] = useState<typeof state>(null);
+  const nameChanged = () => { if (state?.sameName) setOutdated(state); };
+  const problem = state === outdated ? null : state;
   const value = (key: string) => state?.values[key] ?? initial?.[key] ?? "";
   return (
     // The key makes the fields pick up the returned values after an error.
@@ -25,10 +29,10 @@ export function EmployeeForm({ id, locations, initial }: Props) {
           </select>
         </label>
         <label className="field">First name
-          <input name="first_name" defaultValue={value("first_name")} maxLength={100} required />
+          <input name="first_name" defaultValue={value("first_name")} onChange={nameChanged} maxLength={100} required />
         </label>
         <label className="field">Last name
-          <input name="last_name" defaultValue={value("last_name")} maxLength={100} required />
+          <input name="last_name" defaultValue={value("last_name")} onChange={nameChanged} maxLength={100} required />
         </label>
         <label className="field">Department (optional)
           <input name="department" defaultValue={value("department")} maxLength={100} />
@@ -48,8 +52,8 @@ export function EmployeeForm({ id, locations, initial }: Props) {
           </label>
         )}
       </div>
-      {state && <p className="error" role="alert">{state.error}</p>}
-      {state?.sameName && (
+      {problem && <p className="error" role="alert">{problem.error}</p>}
+      {problem?.sameName && (
         <label className="check">
           <input type="checkbox" name="same_name_ok" required />
           <span>This is a different person with the same name.</span>
