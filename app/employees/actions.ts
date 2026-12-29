@@ -17,15 +17,15 @@ export async function saveEmployee(id: string | null, _: FormState, form: FormDa
     department: text("department") || null,
     position: text("position") || null,
     date_hired: text("date_hired") || null,
-    location_id: text("location_id"),
+    location_id: text("location_id") || null,
   };
   const status = text("status") === "inactive" ? "inactive" : "active";
   const fail = (error: string): FormState => ({
     error,
     values: { ...Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v ?? ""])), status },
   });
-  if (!row.employee_no || !row.first_name || !row.last_name || !row.location_id) {
-    return fail("Fill in the employee number, name and location.");
+  if (!row.employee_no || !row.first_name || !row.last_name) {
+    return fail("Fill in the employee number and name.");
   }
 
   const query = id

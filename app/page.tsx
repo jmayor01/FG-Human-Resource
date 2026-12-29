@@ -17,7 +17,7 @@ export default async function EmployeesPage() {
         <Link className="btn" href="/employees/new">Register employee</Link>
       </div>
       {data.length === 0 ? (
-        <p className="card">No employees yet. Add your locations first, then register your first employee.</p>
+        <p className="card">No employees yet. Register your first employee to get started.</p>
       ) : (
         <ul className="list">
           {data.map((e) => (
@@ -26,7 +26,7 @@ export default async function EmployeesPage() {
                 <span>
                   <strong>{e.last_name}, {e.first_name}</strong><br />
                   <span className="muted">
-                    {e.employee_no} · {(e.locations as unknown as { name: string }).name}
+                    {[e.employee_no, (e.locations as unknown as { name: string } | null)?.name].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 {e.status === "inactive" ? <span className="tag">Inactive</span>

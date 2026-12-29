@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { EmployeeForm } from "@/components/EmployeeForm";
 import { Shell } from "@/components/Shell";
 import { requireHr } from "@/lib/supabase";
@@ -10,9 +9,7 @@ export default async function NewEmployeePage() {
   return (
     <Shell>
       <h1>Register employee</h1>
-      {data.length === 0
-        ? <p className="card"><span>Every employee needs a location. <Link href="/locations">Add your locations</Link> first.</span></p>
-        : <EmployeeForm locations={data} />}
+      <EmployeeForm locations={data} />
     </Shell>
   );
 }

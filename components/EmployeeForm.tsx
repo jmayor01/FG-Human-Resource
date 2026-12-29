@@ -18,9 +18,9 @@ export function EmployeeForm({ id, locations, initial }: Props) {
         <label className="field">Employee number
           <input name="employee_no" defaultValue={value("employee_no")} maxLength={50} required />
         </label>
-        <label className="field">Location
-          <select name="location_id" defaultValue={value("location_id")} required>
-            <option value="">Choose a location</option>
+        <label className="field">Usual location (optional)
+          <select name="location_id" defaultValue={value("location_id")}>
+            <option value="">Not set</option>
             {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
         </label>
