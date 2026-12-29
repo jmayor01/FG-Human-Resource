@@ -62,6 +62,8 @@ HR and super admins set these on the employee's page. Managers can't read them, 
 - **Holidays** lists dates, types and the percentage of the wage paid for hours worked. A shift counts
   for the day it started. A new percentage counts for holidays from today on; past ones keep theirs.
   Pay for a holiday that was not worked is not computed.
+- **Payslips** fills in hours, wages and holidays from attendance, and HR types the rest. A draft follows
+  attendance. A finished payslip keeps its numbers until it is reopened. No day can be on two payslips.
 - Contributions are monthly amounts typed by HR. They are only kept, not computed or deducted.
 
 ## Signing in

@@ -1,17 +1,14 @@
-import Form from "next/form";
 import Link from "next/link";
 import { Avatar } from "@/components/Icon";
+import { PeriodPicker } from "@/components/PeriodPicker";
 import { StorePicker } from "@/components/StorePicker";
 import { peso } from "@/lib/pay";
-import { getReport, latestPeriods, periodOf, PERIODS, readRange, STATUS, type Period, type Range, type Shift } from "@/lib/report";
+import { getReport, readRange, STATUS, type Range, type Shift } from "@/lib/report";
 import { isHr } from "@/lib/roles";
 import { getStores } from "@/lib/stores";
 import { requireStaff } from "@/lib/supabase";
 import { hours, longDay, manilaClock, manilaDate, manilaTime, shortDay } from "@/lib/time";
 import { PrintButton } from "./PrintButton";
-
-/** A date without its weekday, such as Dec 1. */
-const monthDay = (day: string) => shortDay(day).split(", ")[1];
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; pay?: string; store?: string }> }) {
   const { supabase, staff } = await requireStaff();
@@ -22,17 +19,6 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const { stores, store } = await getStores(supabase, asked.store);
   const link = (range: Range, withPay = pay) => `from=${range.from}&to=${range.to}${withPay ? "&pay=1" : ""}${store ? `&store=${store.id}` : ""}`;
   const totals = await getReport(supabase, from, to, pay, store?.name);
-  const isShown = (range: Range) => range.from === from && range.to === to;
-  const kinds = Object.keys(PERIODS) as Period[];
-  // Not one of these when other dates were chosen.
-  const kind = kinds.find((k) => isShown(periodOf(k, from)));
-  const periods = latestPeriods(kind ?? "half");
-  const isOther = !periods.some(isShown);
-  const chip = (range: Range) => (
-    <Link key={range.from} href={`/reports?${link(range)}`} aria-current={isShown(range) ? "true" : undefined}>
-      {monthDay(range.from)} – {range.from.slice(0, 7) === range.to.slice(0, 7) ? Number(range.to.slice(8)) : monthDay(range.to)}
-    </Link>
-  );
   const problems = totals.reduce((sum, t) => sum + t.problems, 0);
   const sum = (key: "minutes" | "pay" | "holidayPay" | "noWage") => totals.reduce((total, t) => total + t[key], 0);
   // A shift past midnight ends on another date.
@@ -46,22 +32,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <p>{store && <><strong>{store.name}</strong><br /></>}<strong>{longDay(from)}</strong> to <strong>{longDay(to)}</strong><span className="muted printonly"> · made {manilaTime(new Date().toISOString())}</span></p>
       <div className="stack noprint">
         <StorePicker stores={stores} store={store} />
-        <nav className="segments" aria-label="Pay period">
-          {kinds.map((k) => (
-            <Link key={k} href={`/reports?${link(periodOf(k, manilaDate()))}`} aria-current={k === kind ? "true" : undefined}>{PERIODS[k]}</Link>
-          ))}
-        </nav>
-        <div className="chips" role="group" aria-label="Dates">{periods.map(chip)}</div>
-        <details className="more" open={isOther || undefined}>
-          <summary>Choose other dates</summary>
-          <Form action="/reports" className="row dates" key={from + to}>
-            {pay && <input type="hidden" name="pay" value="1" />}
-            {store && <input type="hidden" name="store" value={store.id} />}
-            <label className="field">From<input type="date" name="from" defaultValue={from} required /></label>
-            <label className="field">To<input type="date" name="to" defaultValue={to} required /></label>
-            <button className="btn plain">Show</button>
-          </Form>
-        </details>
+        <PeriodPicker path="/reports" range={{ from, to }} keep={{ ...(pay && { pay: "1" }), ...(store && { store: store.id }) }} />
         {isHr(staff.role) && (
           <Link className="btn plain" style={{ justifySelf: "start" }} href={`/reports?${link({ from, to }, !pay)}`}>{pay ? "Hide pay" : "Show pay"}</Link>
         )}
@@ -83,7 +54,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 <strong className="money">{peso(sum("pay"))}</strong> <span className="muted">for {hours(sum("minutes") - sum("noWage"))}</span>
               </div>
               {sum("holidayPay") > 0 && <p>Includes <strong>{peso(sum("holidayPay"))}</strong> extra for holidays.</p>}
-              <p className="muted">Hours × hourly wage, with the percentage of <Link href="/holidays">holidays</Link>. Overtime, unpaid breaks and contributions are not computed yet.</p>
+              <p className="muted">Hours × hourly wage, with the percentage of <Link href="/holidays">holidays</Link>. Overtime and unpaid breaks are not computed. Contributions are on the <Link href={`/payslips?from=${from}&to=${to}`}>payslips</Link>.</p>
             </section>
           )}
           {sum("noWage") > 0 && (

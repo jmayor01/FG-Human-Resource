@@ -13,6 +13,7 @@ const PLACES: Place[] = [
   { href: "/", name: "Employees", icon: "people", tab: true },
   { href: "/attendance", name: "Attendance", icon: "clock", tab: true },
   { href: "/reports", name: "Reports", icon: "report", tab: true },
+  { href: "/payslips", name: "Payslips", icon: "money", hr: true },
   { href: "/holidays", name: "Holidays", icon: "calendar", hr: true },
   { href: "/stores", name: "Stores", icon: "store", hr: true },
   { href: "/users", name: "Users", icon: "key", hr: true },

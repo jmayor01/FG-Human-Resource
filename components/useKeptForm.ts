@@ -11,7 +11,9 @@ export function useKeptForm<T>(action: (state: Awaited<T>, form: FormData) => Pr
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
-    startTransition(() => run({ data: new FormData(form), form }));
+    // So that the action knows which button was used.
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    startTransition(() => run({ data: new FormData(form, submitter), form }));
   };
   return [state, onSubmit, pending] as const;
 }

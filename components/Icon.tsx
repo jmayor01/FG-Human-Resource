@@ -4,6 +4,7 @@ const PATHS = {
   report: "M6 3h8l4 4v14H6zM9 12h6M9 16h6M9 8h2",
   store: "M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-5h4v5",
   key: "M8 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm4-4h9v4M17 12v3",
+  money: "M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 9v.01M18 15v.01",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9c0-4 3-6 7-6s7 2 7 6",
   out: "M14 4h6v16h-6M4 12h11M11 8l4 4-4 4",

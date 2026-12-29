@@ -24,3 +24,9 @@ export const shortDay = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString("en-PH", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
 
 export const hours = (minutes: number) => `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
+
+/** Two dates without weekdays, such as Dec 1 – 15. */
+export const rangeName = ({ from, to }: { from: string; to: string }) => {
+  const monthDay = (day: string) => shortDay(day).split(", ")[1];
+  return `${monthDay(from)} – ${from.slice(0, 7) === to.slice(0, 7) ? Number(to.slice(8)) : monthDay(to)}`;
+};
