@@ -108,10 +108,10 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
         onLeave={() => setView((v) => (v.at === "choose" && !v.saving ? { at: "scan" } : v))}
       />
       {view.at === "scan" && (
-        <>
-          <button className="btn plain" onClick={() => setView({ at: "pin" })}>Can&apos;t scan? Approve with a PIN</button>
-          <Link className="muted" style={{ textAlign: "center" }} href="/login">Staff sign in</Link>
-        </>
+        <div className="kioskfoot">
+          <button className="btn glass" onClick={() => setView({ at: "pin" })}>Can&apos;t scan? Approve with a PIN</button>
+          <Link href="/login">Staff sign in</Link>
+        </div>
       )}
 
       {view.at === "pin" && (
@@ -138,25 +138,33 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
 
       {view.at === "busy" && <section className="card"><p className="prompt" role="status">Checking…</p></section>}
 
-      {view.at === "choose" && (
-        <section className="card">
+      {view.at === "choose" && view.match.wait && view.match.lastAt && (
+        <section className={`card sheet done ${view.match.lastKind}`} role="status">
           <h1>{view.match.name}</h1>
-          <p className="muted">
-            {view.match.lastKind && view.match.lastAt
-              ? `Last record: ${LABEL[view.match.lastKind]}, ${manilaTime(view.match.lastAt)}`
-              : "No records yet"}
-          </p>
+          <p><strong>You {view.match.lastKind === "in" ? "timed in" : "timed out"} at {manilaClock(view.match.lastAt)}.</strong></p>
+          <p>Nothing more to do. Next person, please.</p>
+        </section>
+      )}
+
+      {view.at === "choose" && !view.match.wait && (
+        <section className="card sheet">
+          <div>
+            <h1>{view.match.name}</h1>
+            <p className="muted">
+              {view.match.lastKind && view.match.lastAt
+                ? `Last: ${LABEL[view.match.lastKind].toLowerCase()}, ${manilaTime(view.match.lastAt)}`
+                : "Welcome! This is your first record."}
+            </p>
+          </div>
           {view.match.missedOut && <p className="error">You didn&apos;t time out last time. Please tell HR, so your hours can be corrected.</p>}
-          {view.match.wait ? <p>That was just recorded, so there is nothing more to do.</p> : (
-            <button className={`btn big ${view.match.suggest}`} disabled={view.saving}
-              onClick={() => choose(view.match, view.match.suggest, view.live)}>{LABEL[view.match.suggest]}</button>
-          )}
-          <button className="btn plain" disabled={view.saving} onClick={home}>That&apos;s not me</button>
+          <button className={`btn big ${view.match.suggest}`} disabled={view.saving}
+            onClick={() => choose(view.match, view.match.suggest, view.live)}>{LABEL[view.match.suggest]}</button>
+          <button className="linklike" disabled={view.saving} onClick={home}>That&apos;s not me</button>
         </section>
       )}
 
       {view.at === "done" && (
-        <section className={`card done ${view.kind}`} role="status">
+        <section className={`card sheet done ${view.kind}`} role="status">
           <span className="tick"><Icon name="check" /></span>
           <h1>{view.text}</h1><p>{view.detail}</p>
           <p>{view.kind === "in" ? "Have a good shift!" : "Thank you. Take care!"}</p>

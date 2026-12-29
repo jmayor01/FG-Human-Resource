@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { cameraError, openCamera } from "@/lib/camera";
 import { distance, faceProblem, loadFaceReader, MATCH_DISTANCE, type FaceSample } from "@/lib/face";
 import { blinkWatcher, drawFace, jumped, loadEyeReader, type Sight } from "@/lib/liveness";
@@ -149,7 +149,10 @@ export function LiveScan(props: Props) {
         }
         if (swapped) startAgain();
 
-        const problem = faceProblem(faces);
+        const picture = video.parentElement!, stage = picture.parentElement!;
+        const problem = faceProblem(faces, {
+          width: Math.min(1, stage.clientWidth / picture.clientWidth), height: Math.min(1, stage.clientHeight / picture.clientHeight),
+        });
         if (problem) {
           startAgain();
           setMark({ box: face, colour: "", label: "" });
@@ -161,7 +164,7 @@ export function LiveScan(props: Props) {
         setMark(waited > DOUBT_MS
           ? { box: face, colour: "bad", label: "Waiting for blink" }
           : { box: face, colour: "", label: "Checking…" });
-        setPrompt(waited > DOUBT_MS ? "Please blink. Photos are not accepted." : "Look at the camera and blink");
+        setPrompt(waited > DOUBT_MS ? "Please blink. No photos." : "Look at the camera and blink");
 
         if (!hasBlinked) {
           hasBlinked = blinked(face);
@@ -220,9 +223,9 @@ export function LiveScan(props: Props) {
 
   const box = mark?.box;
   return (
-    <section className="card" hidden={props.paused}>
-      {!props.name && <p className="prompt" aria-live="polite">{prompt}</p>}
-      <div className="camera" style={{ aspectRatio: ratio, width: `min(100%, ${(props.name ? 45 : 60) * ratio}vh)` }}>
+    <div className="stage" hidden={props.paused}>
+      {/* Covers the stage. The lines and the label share its size, so they stay on the face. */}
+      <div className="camera" style={{ "--ratio": ratio } as CSSProperties}>
         <video ref={videoRef} playsInline muted />
         <canvas ref={linesRef} />
         {mark && box && (
@@ -233,6 +236,8 @@ export function LiveScan(props: Props) {
           }}>{mark.label && <span>{mark.label}</span>}</div>
         )}
       </div>
-    </section>
+      {!mark && !props.name && <div className="guide" />}
+      {!props.name && <p className="prompt" aria-live="polite">{prompt}</p>}
+    </div>
   );
 }

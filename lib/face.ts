@@ -60,14 +60,17 @@ export function loadFaceReader() {
 
 export const distance = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - b[i]));
 
-/** Says what is wrong with the picture, or null when the face is usable. */
-export function faceProblem(faces: Box[]): string | null {
+/**
+ * Says what is wrong with the picture, or null when the face is usable. When the screen cuts off
+ * the edges of the frame, `shown` is how much of it people can see.
+ */
+export function faceProblem(faces: Box[], shown = { width: 1, height: 1 }): string | null {
   if (faces.length === 0) return "Move your face into the picture";
   // People further back, such as a queue, are ignored.
   if (faces.length > 1 && faces[1].height > faces[0].height * 0.6) return "Only one person at a time, please";
   const [{ centreX, centreY, height }] = faces;
   if (height < 0.27) return "Come a little closer";
-  if (height > 0.85) return "Move back a little";
-  if (Math.abs(centreX - 0.5) > 0.18 || Math.abs(centreY - 0.5) > 0.22) return "Move your face to the middle";
+  if (height > 0.85 * shown.height) return "Move back a little";
+  if (Math.abs(centreX - 0.5) > Math.min(0.18, 0.25 * shown.width) || Math.abs(centreY - 0.5) > Math.min(0.22, 0.25 * shown.height)) return "Move your face to the middle";
   return null;
 }

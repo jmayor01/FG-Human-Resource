@@ -55,7 +55,8 @@ export function loadEyeReader() {
 
 /** Draws the lines between the points of a face, or clears them. The canvas covers the video. */
 export function drawFace(canvas: HTMLCanvasElement, face: Sight | undefined, colour: string) {
-  const sharp = Math.min(devicePixelRatio, 2);
+  // Sharp enough for thin lines, without more pixels than a phone can redraw every frame.
+  const sharp = Math.min(devicePixelRatio, 2, 1600 / Math.max(canvas.clientWidth, canvas.clientHeight, 1));
   const width = Math.round(canvas.clientWidth * sharp), height = Math.round(canvas.clientHeight * sharp);
   // Setting the size clears the canvas, but is slow to do for every frame.
   if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
