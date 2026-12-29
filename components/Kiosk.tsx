@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { approveByPin, identify, lockDevice, record, type KioskError, type Match } from "@/app/kiosk/actions";
-import { hours, manilaClock, manilaTime } from "@/lib/time";
+import { Icon } from "./Icon";
+import { hours, manilaClock, manilaDate, manilaTime, shortDay } from "@/lib/time";
 import { LiveScan } from "./LiveScan";
 
 type View =
@@ -11,7 +12,7 @@ type View =
   | { at: "busy" }
   // live: the camera saw them, and stays on for the next person.
   | { at: "choose"; match: Match; live?: boolean; saving?: boolean }
-  | { at: "done"; text: string; detail: string; name: string; live?: boolean }
+  | { at: "done"; kind: "in" | "out"; text: string; detail: string; name: string; live?: boolean }
   | { at: "problem"; text: string };
 
 const PROBLEMS: Record<KioskError["error"], string> = {
@@ -79,14 +80,14 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
       const at = result.at ? ` at ${manilaClock(result.at)}.` : "";
       return setView({ at: "problem", text: PROBLEMS[result.error] + at });
     }
-    setView({ at: "done", text: `${LABEL[kind]} recorded`, detail: [match.name, manilaClock(result.at), result.minutes === null ? location : `${hours(result.minutes)} worked`].join(" · "), name: match.name, live });
+    setView({ at: "done", kind, text: `${LABEL[kind]} recorded`, detail: [match.name, manilaClock(result.at), result.minutes === null ? location : `${hours(result.minutes)} worked`].join(" · "), name: match.name, live });
   }
 
   return (
     <main className="kiosk">
-      <div className="row between">
+      <div className="kioskbar">
         <strong>{location}</strong>
-        <span>{now && manilaTime(now.toISOString())}</span>
+        <span>{now && <><b>{manilaClock(now.toISOString())}</b> {shortDay(manilaDate(now))}</>}</span>
       </div>
 
       <LiveScan
@@ -147,7 +148,7 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
           </p>
           {view.match.missedOut && <p className="error">You didn&apos;t time out last time. Please tell HR, so your hours can be corrected.</p>}
           {view.match.wait ? <p>That was just recorded, so there is nothing more to do.</p> : (
-            <button className="btn big" disabled={view.saving}
+            <button className={`btn big ${view.match.suggest}`} disabled={view.saving}
               onClick={() => choose(view.match, view.match.suggest, view.live)}>{LABEL[view.match.suggest]}</button>
           )}
           <button className="btn plain" disabled={view.saving} onClick={home}>That&apos;s not me</button>
@@ -155,7 +156,11 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
       )}
 
       {view.at === "done" && (
-        <section className="card done" role="status"><h1>{view.text}</h1><p>{view.detail}</p></section>
+        <section className={`card done ${view.kind}`} role="status">
+          <span className="tick"><Icon name="check" /></span>
+          <h1>{view.text}</h1><p>{view.detail}</p>
+          <p>{view.kind === "in" ? "Have a good shift!" : "Thank you. Take care!"}</p>
+        </section>
       )}
 
       {view.at === "problem" && (

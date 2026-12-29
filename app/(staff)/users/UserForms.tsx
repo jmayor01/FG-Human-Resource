@@ -1,5 +1,6 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { Ask } from "@/components/Ask";
 import { useKeptForm } from "@/components/useKeptForm";
 import { ROLE_NAME, type Role } from "@/lib/roles";
 import { createUser, resetPassword, setEnabled, type UserResult } from "./actions";
@@ -35,22 +36,28 @@ export function CreateUserForm({ roles }: { roles: Role[] }) {
 
 export function UserButtons({ id, name, enabled }: { id: string; name: string; enabled: boolean }) {
   const [result, setResult] = useState<UserResult>(null);
-  const [pending, start] = useTransition();
+  const run = async (action: Promise<UserResult>) => {
+    const after = await action;
+    if (!after?.error) setResult(after);
+    return after?.error ?? null;
+  };
   return (
     <>
-      <div className="row">
+      <div className="row links">
         {enabled && (
-          <button className="btn plain" disabled={pending} onClick={() => {
-            if (confirm(`Give ${name} a new temporary password? Their current one will stop working.`)) {
-              start(async () => setResult(await resetPassword(id)));
-            }
-          }}>Reset password</button>
+          <Ask label="Reset password" className="linklike" title={`Reset the password of ${name}?`} confirm="Give a new password" run={() => run(resetPassword(id))}>
+            Their current password stops working. You get a temporary one to give them.
+          </Ask>
         )}
-        <button className={enabled ? "btn danger" : "btn plain"} disabled={pending} onClick={() => {
-          if (!enabled || confirm(`Stop ${name} from using the app?`)) {
-            start(async () => setResult(await setEnabled(id, !enabled)));
-          }
-        }}>{enabled ? "Turn off" : "Turn on"}</button>
+        {enabled ? (
+          <Ask label="Turn off" className="linklike bad" danger title={`Turn off ${name}?`} confirm="Turn off user" run={() => run(setEnabled(id, false))}>
+            They can&apos;t sign in until someone turns them on again.
+          </Ask>
+        ) : (
+          <Ask label="Turn on" className="linklike" title={`Turn on ${name}?`} confirm="Turn on user" run={() => run(setEnabled(id, true))}>
+            They can sign in again with their own password.
+          </Ask>
+        )}
       </div>
       <Result result={result} />
     </>

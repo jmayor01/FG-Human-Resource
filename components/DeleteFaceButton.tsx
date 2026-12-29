@@ -1,19 +1,12 @@
 "use client";
-import { useState, useTransition } from "react";
 import { withdrawConsent } from "@/app/(staff)/employees/actions";
+import { Ask } from "./Ask";
 
 export function DeleteFaceButton({ employeeId }: { employeeId: string }) {
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
   return (
-    <>
-      <button className="btn danger" disabled={pending} onClick={() => {
-        if (!confirm("Withdraw consent and permanently delete this employee's face data?")) return;
-        start(async () => setError(await withdrawConsent(employeeId)));
-      }}>
-        Withdraw consent and delete face
-      </button>
-      {error && <p className="error" role="alert">{error}</p>}
-    </>
+    <Ask label="Withdraw consent and delete face" className="btn danger" danger confirm="Delete face"
+      title="Delete this employee's face?" run={() => withdrawConsent(employeeId)}>
+      They can&apos;t time in with their face until it is registered again. Their attendance records stay.
+    </Ask>
   );
 }

@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { FORGET_COOKIE, keepFor } from "./remember";
 import { isHr, type Staff } from "./roles";
 
 /** Holds the token of a device that HR has set up for attendance. */
@@ -22,7 +23,9 @@ export async function createClient() {
         getAll: () => store.getAll(),
         setAll: (list) => {
           try {
-            list.forEach(({ name, value, options }) => store.set(name, value, options));
+            // Not has(): a cookie deleted in this same request still counts there.
+            const forget = !!store.get(FORGET_COOKIE)?.value;
+            list.forEach(({ name, value, options }) => store.set(name, value, keepFor(value, options, forget)));
           } catch {
             // Pages cannot set cookies; proxy.ts refreshes the session instead.
           }

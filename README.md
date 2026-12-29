@@ -46,6 +46,11 @@ the setup after 400 days at most, or when its site data is cleared.
   belong to the day the shift started. Records without a partner count as no hours and are flagged.
 - Records are never edited or deleted. HR cancels one, with a reason, and adds another.
 
+## Signing in
+
+Without **Remember me** the login ends when the browser closes. With it, the login stays on that
+device. Phones may keep a closed browser running, so on a shared phone people should sign out.
+
 ## Setup
 
 1. Create a Supabase project and run every file in `supabase/migrations` in its SQL editor.

@@ -36,11 +36,16 @@ export function readRange(asked: { from?: string; to?: string }) {
   return halfMonth(manilaDate());
 }
 
-export async function getReport(supabase: SupabaseClient, from: string, to: string) {
+/** Every shift that started from one Philippine date to another. */
+export async function getShifts(supabase: SupabaseClient, from: string, to: string): Promise<Shift[]> {
   const { data, error } = await supabase.rpc("attendance_report", { p_from: from, p_to: to });
   if (error) throw error;
+  return data;
+}
+
+export async function getReport(supabase: SupabaseClient, from: string, to: string) {
   const totals = new Map<string, Total>();
-  for (const shift of data as Shift[]) {
+  for (const shift of await getShifts(supabase, from, to)) {
     const total = totals.get(shift.employeeId)
       ?? { id: shift.employeeId, no: shift.employeeNo, name: shift.name, days: 0, minutes: 0, problems: 0, shifts: [] };
     totals.set(shift.employeeId, total);

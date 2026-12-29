@@ -2,11 +2,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeleteFaceButton } from "@/components/DeleteFaceButton";
 import { EmployeeForm } from "@/components/EmployeeForm";
+import { Avatar, Icon } from "@/components/Icon";
 import { manilaTime } from "@/lib/time";
 import { requireStaff } from "@/lib/supabase";
 
-export default async function EmployeePage({ params }: { params: Promise<{ id: string }> }) {
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ done?: string }> };
+
+export default async function EmployeePage({ params, searchParams }: Props) {
   const { id } = await params;
+  const { done } = await searchParams;
   const { supabase } = await requireStaff();
   const [employee, locations, consents] = await Promise.all([
     supabase.from("employees")
@@ -25,33 +29,50 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
 
   return (
     <>
-      <h1>{e.first_name} {e.last_name}</h1>
+      <Link className="backlink" href="/"><Icon name="back" />Employees</Link>
+      <div className="row person">
+        <Avatar first={e.first_name} last={e.last_name} />
+        <div>
+          <h1>{e.first_name} {e.last_name}</h1>
+          <span className="muted">{[e.employee_no, e.position, e.status === "inactive" && "Inactive"].filter(Boolean).join(" · ")}</span>
+        </div>
+      </div>
+      {active && (done === "face" || done === "added") && (
+        <section className="success" role="status">
+          <strong>{done === "added" ? "Scan added." : `All set. ${e.first_name} can now time in with their face.`}</strong>
+          {done === "face" && <Link href="/employees/new">Register another employee</Link>}
+        </section>
+      )}
       <section className="card">
         <div className="row between">
           <h2>Face for attendance</h2>
-          {active ? <span className="tag good">Registered</span> : <span className="tag">Not registered</span>}
+          {active ? <span className="tag good">Registered</span> : <span className="tag warn">Not registered</span>}
         </div>
-        {active && (
-          <dl>
-            <dt>Consent given by</dt><dd>{active.signed_name}</dd>
-            <dt>Date</dt><dd>{manilaTime(active.consented_at)}</dd>
-            <dt>Notice version</dt><dd>{active.notice_version}</dd>
-          </dl>
-        )}
+        {!active && e.status === "active" && <p>{e.first_name} can&apos;t time in with their face until it is registered.</p>}
         {!active && consents.data![0] && (
           <p className="muted">Face data deleted on {manilaTime(consents.data![0].withdrawn_at!)}.</p>
         )}
-        <div className="row">
-          {e.status === "active" && (
-            <Link className={active ? "btn plain" : "btn"} href={`/employees/${e.id}/face`}>
-              {active ? "Scan face again" : "Register face"}
-            </Link>
-          )}
-          {e.status === "active" && active && (
-            <Link className="btn plain" href={`/employees/${e.id}/face?add=1`}>Add scan from this phone</Link>
-          )}
-          {active && <DeleteFaceButton employeeId={e.id} />}
-        </div>
+        {e.status === "active" && !active && <Link className="btn" href={`/employees/${e.id}/face`}>Register face</Link>}
+        {active && (
+          <details className="more">
+            <summary>Consent and scan options</summary>
+            <dl>
+              <dt>Consent given by</dt><dd>{active.signed_name}</dd>
+              <dt>Date</dt><dd>{manilaTime(active.consented_at)}</dd>
+              <dt>Notice version</dt><dd>{active.notice_version}</dd>
+            </dl>
+            <p className="muted">If a store&apos;s device often can&apos;t recognise {e.first_name}, open this page on that device and add a scan.</p>
+            <div className="row">
+              {e.status === "active" && (
+                <>
+                  <Link className="btn plain" href={`/employees/${e.id}/face?add=1`}>Add scan from this phone</Link>
+                  <Link className="btn plain" href={`/employees/${e.id}/face`}>Scan face again</Link>
+                </>
+              )}
+              <DeleteFaceButton employeeId={e.id} />
+            </div>
+          </details>
+        )}
       </section>
       <h2>Details</h2>
       <EmployeeForm id={e.id} locations={locations.data!} initial={e} />

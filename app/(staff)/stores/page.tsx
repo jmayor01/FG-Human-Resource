@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { Disclosure } from "@/components/Disclosure";
 import { KIOSK_COOKIE, requireHr } from "@/lib/supabase";
 import { manilaTime } from "@/lib/time";
 import { AddStoreForm, DisconnectButton, UseHereButton } from "./StoreForms";
@@ -16,13 +17,24 @@ export default async function StoresPage() {
   return (
     <>
       <h1>Stores</h1>
-      <p className="muted">To take attendance at a store, open this page on the phone or tablet that stays there and tap <strong>Use this phone here</strong>.</p>
+      {stores.data!.length === 0 ? <p>Add your first store to start taking attendance.</p> : (
+        <details className="card more">
+          <summary>How to set up a store&apos;s phone or tablet</summary>
+          <ol className="notice">
+            <li>Open this page on the phone or tablet that stays at the store.</li>
+            <li>Tap <strong>Use this phone here</strong> under that store.</li>
+            <li>The phone opens on the face scan. Employees can now time in.</li>
+          </ol>
+        </details>
+      )}
       {stores.data!.map((store) => {
         const own = devices.data!.filter((d) => d.location_id === store.id);
         return (
           <section className="card" key={store.id}>
-            <h2>{store.name}</h2>
-            {own.length === 0 && <p className="muted">No attendance device yet.</p>}
+            <div className="row between">
+              <h2>{store.name}</h2>
+              {own.length > 0 ? <span className="tag good">Ready</span> : <span className="tag warn">No device yet</span>}
+            </div>
             {own.map((d) => (
               <div className="row between" key={d.id}>
                 <span>
@@ -36,7 +48,7 @@ export default async function StoresPage() {
           </section>
         );
       })}
-      <AddStoreForm />
+      <Disclosure label="Add a store" defaultOpen={stores.data!.length === 0}><AddStoreForm /></Disclosure>
     </>
   );
 }

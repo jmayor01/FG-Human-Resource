@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useState, useTransition } from "react";
+import { PasswordField } from "@/components/PasswordField";
 import { changePassword, newPin } from "./actions";
 
 export function OverridePin() {
@@ -48,17 +49,11 @@ export function PasswordForm({ temporary }: { temporary: boolean }) {
     <form action={action} className="card">
       <h2>{temporary ? "Choose your own password" : "Change password"}</h2>
       {temporary && <p>You signed in with a temporary password. Choose your own to continue.</p>}
-      <label className="field">{temporary ? "Temporary password" : "Current password"}
-        <input name="current" type="password" autoComplete="current-password" required />
-      </label>
-      <label className="field">New password (at least 10 characters)
-        <input name="password" type="password" autoComplete="new-password" minLength={10} maxLength={72} required />
-      </label>
-      <label className="field">New password again
-        <input name="again" type="password" autoComplete="new-password" maxLength={72} required />
-      </label>
+      <PasswordField label={temporary ? "Temporary password" : "Current password"} name="current" autoComplete="current-password" required />
+      <PasswordField label="New password (at least 10 characters)" name="password" autoComplete="new-password" minLength={10} maxLength={72} required />
+      <PasswordField label="New password again" name="again" autoComplete="new-password" maxLength={72} required />
       {state?.error && <p className="error" role="alert">{state.error}</p>}
-      {state?.ok && <p role="status">{state.ok}</p>}
+      {state?.ok && <p className="success" role="status">{state.ok}</p>}
       <button className="btn" disabled={pending}>{pending ? "Saving…" : "Save password"}</button>
     </form>
   );

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Disclosure } from "@/components/Disclosure";
 import { canCreate, ROLE_NAME, type Role } from "@/lib/roles";
 import { requireHr } from "@/lib/supabase";
 import { CreateUserForm, UserButtons } from "./UserForms";
@@ -23,7 +24,7 @@ export default async function UsersPage() {
               <div className="stack">
                 <div className="row between">
                   <strong>{name}{u.user_id === staff.user_id && " (you)"}</strong>
-                  <span className="tag">{ROLE_NAME[u.role]}{u.disabled_at && " · Off"}</span>
+                  <span className={u.disabled_at ? "tag warn" : "tag"}>{ROLE_NAME[u.role]}{u.disabled_at && " · Off"}</span>
                 </div>
                 {roles.includes(u.role) && u.user_id !== staff.user_id && <UserButtons id={u.user_id} name={name} enabled={!u.disabled_at} />}
               </div>
@@ -31,7 +32,7 @@ export default async function UsersPage() {
           );
         })}
       </ul>
-      <CreateUserForm roles={roles} />
+      <Disclosure label="Create a user" defaultOpen={data.length === 1}><CreateUserForm roles={roles} /></Disclosure>
     </>
   );
 }

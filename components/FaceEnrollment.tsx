@@ -23,7 +23,7 @@ export function FaceEnrollment({ employeeId, add }: { employeeId: string; add: b
     try {
       const problem = await enrollFace(employeeId, signedName, samples, add);
       // Stays on "Saving…" until the employee page opens, so it can't be saved twice.
-      if (!problem) return router.push(`/employees/${employeeId}`);
+      if (!problem) return router.push(`/employees/${employeeId}?done=${add ? "added" : "face"}`);
       setError(problem);
     } catch {
       setError("Couldn't reach the server. Check the connection and try again.");
@@ -59,7 +59,7 @@ export function FaceEnrollment({ employeeId, add }: { employeeId: string; add: b
 
   return (
     <form className="card" onSubmit={(e) => { e.preventDefault(); setScanning(true); }}>
-      <h2>Please hand this device to the employee</h2>
+      <p className="handover"><strong>Please hand this device to the employee.</strong> They read this and agree by themselves.</p>
       <ul className="notice">{CONSENT_NOTICE.map((line) => <li key={line}>{line}</li>)}</ul>
       <label className="check">
         <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} required />

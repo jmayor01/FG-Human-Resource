@@ -1,13 +1,14 @@
 "use client";
-import { useActionState, useState, useTransition } from "react";
+import { Ask } from "@/components/Ask";
+import { useKeptForm } from "@/components/useKeptForm";
 import { addStore, disconnectDevice, setUpDevice } from "./actions";
 
 export function AddStoreForm() {
-  const [error, action, pending] = useActionState(addStore, null);
+  const [error, submit, pending] = useKeptForm(addStore, null, (e) => !!e);
   return (
-    <form action={action} className="card">
+    <form onSubmit={submit} className="card">
       <label className="field">New store
-        <input name="name" maxLength={100} autoComplete="off" required />
+        <input name="name" maxLength={100} placeholder="Example: Main branch" autoComplete="off" required />
       </label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn" disabled={pending}>{pending ? "Adding…" : "Add store"}</button>
@@ -15,27 +16,18 @@ export function AddStoreForm() {
   );
 }
 
-type ButtonProps = { label: string; className: string; question: string; run: () => Promise<string | null> };
-
-function ConfirmButton({ label, className, question, run }: ButtonProps) {
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+export function UseHereButton({ id, store }: { id: string; store: string }) {
   return (
-    <>
-      <button className={className} disabled={pending} onClick={() => {
-        if (confirm(question)) start(async () => setError((await run()) ?? null));
-      }}>{pending ? "Please wait…" : label}</button>
-      {error && <p className="error" role="alert">{error}</p>}
-    </>
+    <Ask label="Use this phone here" title={`Use this phone for attendance at ${store}?`} confirm="Use this phone" run={() => setUpDevice(id)}>
+      You will be signed out, and this phone will open on the face scan from now on.
+    </Ask>
   );
 }
 
-export function UseHereButton({ id, store }: { id: string; store: string }) {
-  return <ConfirmButton label="Use this phone here" className="btn plain" run={() => setUpDevice(id)}
-    question={`Use this phone for attendance at ${store}? You will be signed out, and the app will open on the face scan.`} />;
-}
-
 export function DisconnectButton({ id, store }: { id: string; store: string }) {
-  return <ConfirmButton label="Disconnect" className="btn danger" run={() => disconnectDevice(id)}
-    question={`Disconnect this device from ${store}? It won't record attendance until it is set up again.`} />;
+  return (
+    <Ask label="Disconnect" className="linklike bad" danger title={`Disconnect this device from ${store}?`} confirm="Disconnect device" run={() => disconnectDevice(id)}>
+      It won&apos;t record attendance until it is set up again.
+    </Ask>
+  );
 }

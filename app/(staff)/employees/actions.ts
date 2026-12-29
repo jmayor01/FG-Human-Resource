@@ -6,7 +6,7 @@ import { EMBEDDING_SIZE, FACE_MODEL, type FaceSample } from "@/lib/face";
 import { requireStaff } from "@/lib/supabase";
 
 export type FormResult = { error?: string; ok?: string } | null;
-export type FormState = { error: string; values: Record<string, string>; sameName?: boolean } | null;
+export type FormState = { error?: string; saved?: boolean; values: Record<string, string>; sameName?: boolean } | null;
 
 export async function saveEmployee(id: string | null, _: FormState, form: FormData): Promise<FormState> {
   const { supabase } = await requireStaff();
@@ -21,11 +21,8 @@ export async function saveEmployee(id: string | null, _: FormState, form: FormDa
     location_id: text("location_id") || null,
   };
   const status = text("status") === "inactive" ? "inactive" : "active";
-  const fail = (error: string, sameName = false): FormState => ({
-    error,
-    sameName,
-    values: { ...Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v ?? ""])), status },
-  });
+  const values = { ...Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v ?? ""])), status };
+  const fail = (error: string, sameName = false): FormState => ({ error, sameName, values });
   if (!row.employee_no || !row.first_name || !row.last_name) {
     return fail("Fill in the employee number and name.");
   }
@@ -53,7 +50,9 @@ export async function saveEmployee(id: string | null, _: FormState, form: FormDa
       : "Couldn't save. Check the details and try again.");
   }
   revalidatePath("/");
-  redirect(id ? `/employees/${id}` : `/employees/${data.id}/face`);
+  if (!id) redirect(`/employees/${data.id}/face`);
+  revalidatePath(`/employees/${id}`);
+  return { saved: true, values };
 }
 
 export async function enrollFace(employeeId: string, signedName: string, samples: FaceSample[], add = false): Promise<string | null> {
