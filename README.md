@@ -11,7 +11,7 @@ time in / time out by face or approval PIN, attendance list with corrections, ho
 
 | | Super Admin | HR | Manager |
 |---|---|---|---|
-| Create users | HR, Manager | Manager | - |
+| Create and manage users | Super Admin, HR, Manager | Manager | - |
 | Register employees and faces | yes | yes | yes |
 | Create an approval PIN | yes | yes | yes |
 | See attendance and reports | yes | yes | yes |
@@ -19,6 +19,7 @@ time in / time out by face or approval PIN, attendance list with corrections, ho
 
 The database enforces these (`private.can_manage`, `private.is_hr`, `private.is_staff`).
 New users get a temporary password that they must change. Users are turned off, not deleted.
+Nobody can turn off their own account, so one Super Admin always stays active.
 
 **Approval PIN:** for when the camera can't recognise an employee. Staff create a 6 digit PIN
 under **My profile** and type it on the attendance device with the employee number and a reason.

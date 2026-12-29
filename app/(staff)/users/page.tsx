@@ -23,7 +23,7 @@ export default async function UsersPage() {
                   <strong>{name}{u.user_id === staff.user_id && " (you)"}</strong>
                   <span className="tag">{ROLE_NAME[u.role]}{u.disabled_at && " · Off"}</span>
                 </div>
-                {roles.includes(u.role) && <UserButtons id={u.user_id} name={name} enabled={!u.disabled_at} />}
+                {roles.includes(u.role) && u.user_id !== staff.user_id && <UserButtons id={u.user_id} name={name} enabled={!u.disabled_at} />}
               </div>
             </li>
           );
