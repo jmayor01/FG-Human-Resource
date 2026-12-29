@@ -3,6 +3,7 @@ import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import type { FormResult } from "@/app/(staff)/employees/actions";
 import { authAdmin } from "@/lib/admin";
+import { NO_SETUP } from "@/lib/setup";
 import { requireStaff } from "@/lib/supabase";
 
 export async function newPin(): Promise<{ pin: string; expiresAt: string } | { error: string }> {
@@ -28,7 +29,7 @@ export async function changePassword(_: FormResult, form: FormData): Promise<For
   }
   await check.auth.signOut({ scope: "local" });
 
-  const { error } = await authAdmin().updateUserById(staff.user_id, { password });
+  const { error } = await authAdmin().updateUserById(staff.user_id, { password, app_metadata: NO_SETUP });
   if (error) {
     return { error: error.code === "weak_password" ? "That password is too easy to guess. Try a longer one." : "Couldn't change the password. Please try again." };
   }

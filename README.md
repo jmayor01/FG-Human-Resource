@@ -21,8 +21,8 @@ Payroll: payslips, cash advances, monthly contributions and 13th month pay.
 | See and change wages, benefits, holidays and pay | yes | yes | - |
 
 The database enforces these (`private.can_manage`, `private.is_hr`, `private.is_staff`).
-New users get a temporary password that they must change, and an email that their account is ready,
-once `EMAIL_USER` and `EMAIL_PASSWORD` are set (see `.env.example`). The email never holds the password. Users are turned off, not deleted.
+New users get an email with a link to set their password, once `EMAIL_USER` and `EMAIL_PASSWORD` are set
+(see `.env.example`). It works once, for 3 days. Without email, HR gives them a temporary password that they must change. Users are turned off, not deleted.
 Nobody can turn off their own account, so one Super Admin always stays active.
 
 **Approval PIN:** for when the camera can't recognise an employee. Staff create a 6 digit PIN

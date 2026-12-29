@@ -3,15 +3,17 @@ import { useState } from "react";
 import { Ask } from "@/components/Ask";
 import { useKeptForm } from "@/components/useKeptForm";
 import { ROLE_NAME, type Role } from "@/lib/roles";
-import { createUser, resetPassword, setEnabled, type UserResult } from "./actions";
+import { createUser, resetPassword, sendLink, setEnabled, type UserResult } from "./actions";
 
 function Result({ result }: { result: UserResult }) {
   if (result?.error) return <p className="error" role="alert">{result.error}</p>;
+  if (result?.emailed === "sent") {
+    return <p className="success" role="status"><strong>We emailed {result.email} a link to set their password.</strong> It works for 3 days. Ask them to look in the spam folder too.</p>;
+  }
   if (!result?.password) return null;
   return (
     <div className="notebox" role="status">
-      {result.emailed === "sent" && <p><strong>We emailed them that their account is ready.</strong> The password is not in the email.</p>}
-      {result.emailed === "failed" && <p><strong>The account is ready, but the email could not be sent.</strong> Please tell them yourself.</p>}
+      {result.emailed === "failed" && <p><strong>The account is ready, but the email could not be sent.</strong></p>}
       {result.emailed === "off" && <p><strong>The account is ready. No email was sent, because email is not set up yet.</strong></p>}
       <p>Give these to the user privately. The password is shown only now, and they must change it when they first sign in.</p>
       <dl><dt>Email</dt><dd>{result.email}</dd><dt>Temporary password</dt><dd><code>{result.password}</code></dd></dl>
@@ -47,6 +49,11 @@ export function UserButtons({ id, name, enabled }: { id: string; name: string; e
   return (
     <>
       <div className="row links">
+        {enabled && (
+          <Ask label="Email a link" className="linklike" title={`Email ${name} a link?`} confirm="Send link" run={() => run(sendLink(id))}>
+            They can set a new password with it. An older link stops working.
+          </Ask>
+        )}
         {enabled && (
           <Ask label="Reset password" className="linklike" title={`Reset the password of ${name}?`} confirm="Give a new password" run={() => run(resetPassword(id))}>
             Their current password stops working. You get a temporary one to give them.
