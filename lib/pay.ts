@@ -26,5 +26,17 @@ export async function getRates(supabase: SupabaseClient, employeeId?: string): P
 /** The wage that applies on a day, out of one employee's wages, newest first. */
 export const rateOn = (rates: Rate[], day: string) => rates.find((r) => r.starts_on <= day);
 
+/** The percentage is of the hourly wage, for hours worked that day. */
+export type Holiday = { day: string; name: string; percent: number; type: { name: string } };
+
+/** Holidays from one date to another. Only HR and super admins get any. */
+export async function getHolidays(supabase: SupabaseClient, from: string, to: string): Promise<Holiday[]> {
+  const { data, error } = await supabase.from("holidays").select("day, name, percent, type:holiday_types(name)")
+    .gte("day", from).lte("day", to).order("day").returns<Holiday[]>();
+  if (error) throw error;
+  return data;
+}
+
 /** Pay for one shift, rounded to the centavo. */
-export const shiftPay = (minutes: number, rate: Rate) => Math.round((minutes * centavos(rate.hourly_rate)) / 60);
+export const shiftPay = (minutes: number, rate: Rate, percent = 100) =>
+  Math.round((minutes * centavos(rate.hourly_rate) * percent) / 6000);

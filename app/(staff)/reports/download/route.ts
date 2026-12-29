@@ -20,15 +20,17 @@ export async function GET(request: NextRequest) {
   const totals = await getReport(supabase, from, to, pay);
   const pesos = (amount?: number) => amount === undefined ? "" : (amount / 100).toFixed(2);
   const rows = daily
-    ? [["Employee number", "Name", "Date", "Store", "Time in", "Time out", "Time out date", "Minutes", "Hours", "Note", ...(pay ? ["Wage type", "Hourly wage", "Basic pay"] : [])],
+    ? [["Employee number", "Name", "Date", "Store", "Time in", "Time out", "Time out date", "Minutes", "Hours", "Note", ...(pay ? ["Wage type", "Hourly wage", "Holiday", "Holiday type", "Holiday %", "Basic pay", "Holiday extra", "Total pay"] : [])],
       ...totals.flatMap((t) => t.shifts.map((s) => [
         t.no, t.name, s.day, s.store, s.timeIn ? manilaClock(s.timeIn) : "", s.timeOut ? manilaClock(s.timeOut) : "",
         s.timeOut ? manilaDate(new Date(s.timeOut)) : "", s.minutes ?? "", s.minutes === null ? "" : decimal(s.minutes), STATUS[s.status],
-        ...(pay ? [s.rate ? (s.rate.kind === "training" ? "Training" : "Basic") : "", s.rate?.hourly_rate.toFixed(2) ?? "", pesos(s.pay)] : []),
+        ...(pay ? [s.rate ? (s.rate.kind === "training" ? "Training" : "Basic") : "", s.rate?.hourly_rate.toFixed(2) ?? "",
+          s.holiday?.name ?? "", s.holiday?.type.name ?? "", s.holiday?.percent ?? "",
+          ...(s.pay === undefined ? ["", "", ""] : [pesos(s.pay - s.holidayPay!), pesos(s.holidayPay), pesos(s.pay)])] : []),
       ]))]
-    : [["Employee number", "Name", "From", "To", "Days", "Minutes", "Hours", "Records to fix", ...(pay ? ["Basic pay", "Hours without a wage"] : [])],
+    : [["Employee number", "Name", "From", "To", "Days", "Minutes", "Hours", "Records to fix", ...(pay ? ["Basic pay", "Holiday extra", "Total pay", "Hours without a wage"] : [])],
       ...totals.map((t) => [t.no, t.name, from, to, t.days, t.minutes, decimal(t.minutes), t.problems,
-        ...(pay ? [pesos(t.pay), decimal(t.noWage)] : [])])];
+        ...(pay ? [pesos(t.pay - t.holidayPay), pesos(t.holidayPay), pesos(t.pay), decimal(t.noWage)] : [])])];
   // The mark at the start makes Excel read names with ñ correctly.
   return new Response(`\uFEFF${rows.map((row) => row.map(cell).join(",")).join("\r\n")}\r\n`, {
     headers: {

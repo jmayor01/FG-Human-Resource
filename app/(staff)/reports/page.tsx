@@ -31,7 +31,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     </Link>
   );
   const problems = totals.reduce((sum, t) => sum + t.problems, 0);
-  const sum = (key: "minutes" | "pay" | "noWage") => totals.reduce((total, t) => total + t[key], 0);
+  const sum = (key: "minutes" | "pay" | "holidayPay" | "noWage") => totals.reduce((total, t) => total + t[key], 0);
   // A shift past midnight ends on another date.
   const out = (s: Shift) => s.timeOut && (
     <>{manilaClock(s.timeOut)}{manilaDate(new Date(s.timeOut)) !== s.day && <><br /><span className="muted">next day</span></>}</>
@@ -74,17 +74,18 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           {pay && (
             <section className="card">
               <div>
-                <span className="muted">Basic pay for everyone</span><br />
+                <span className="muted">Pay for everyone</span><br />
                 <strong className="money">{peso(sum("pay"))}</strong> <span className="muted">for {hours(sum("minutes") - sum("noWage"))}</span>
               </div>
-              <p className="muted">Hours × hourly wage. Overtime, holidays, unpaid breaks and contributions are not computed yet.</p>
+              {sum("holidayPay") > 0 && <p>Includes <strong>{peso(sum("holidayPay"))}</strong> extra for holidays.</p>}
+              <p className="muted">Hours × hourly wage, with the percentage of <Link href="/holidays">holidays</Link>. Overtime, unpaid breaks and contributions are not computed yet.</p>
             </section>
           )}
           {sum("noWage") > 0 && (
             <p className="warning"><strong>Some hours have no wage.</strong> They are not in the pay below. Set the wage, or an earlier start date, on the employee&apos;s page.</p>
           )}
           <table className="printonly">
-            <thead><tr><th>Employee</th><th className="num">Days</th><th className="num">Hours</th>{pay && <th className="num">Basic pay</th>}<th className="num">To fix</th></tr></thead>
+            <thead><tr><th>Employee</th><th className="num">Days</th><th className="num">Hours</th>{pay && <th className="num">Pay</th>}<th className="num">To fix</th></tr></thead>
             <tbody>
               {totals.map((t) => (
                 <tr key={t.id}><td>{t.name} <span className="muted">{t.no}</span></td><td className="num">{t.days}</td><td className="num"><strong>{hours(t.minutes)}</strong></td>{pay && <td className="num">{peso(t.pay)}</td>}<td className="num">{t.problems || ""}</td></tr>
@@ -110,7 +111,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <tbody>
                       {t.shifts.map((s) => (
                         <tr key={s.timeIn ?? s.timeOut}>
-                          <td><Link href={`/attendance?day=${s.day}&who=${t.id}`}>{shortDay(s.day)}</Link><br /><span className="muted">{s.store}</span></td>
+                          <td><Link href={`/attendance?day=${s.day}&who=${t.id}`}>{shortDay(s.day)}</Link><br /><span className="muted">{s.store}</span>{s.holiday && <><br /><span className="muted"><strong>{s.holiday.name}</strong> {s.holiday.percent}%</span></>}</td>
                           <td>{s.timeIn ? manilaClock(s.timeIn) : "—"}</td>
                           <td>{out(s) ?? "—"}</td>
                           <td className="num">
@@ -120,7 +121,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                         </tr>
                       ))}
                     </tbody>
-                    <tfoot><tr><td colSpan={3}>Total</td><td className="num">{hours(t.minutes)}{pay && <><br />{peso(t.pay)}</>}</td></tr></tfoot>
+                    <tfoot><tr><td colSpan={3}>Total{t.holidayPay > 0 && <><br /><span className="muted">{peso(t.holidayPay)} is holiday extra</span></>}</td><td className="num">{hours(t.minutes)}{pay && <><br />{peso(t.pay)}</>}</td></tr></tfoot>
                   </table>
                   {pay && <p className="noprint"><Link href={`/employees/${t.id}`}>Wage and benefits</Link></p>}
                 </details>

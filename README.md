@@ -4,7 +4,7 @@ Web app for phones and tablets. Staff register employees and their faces, for a
 face recognition attendance system.
 
 **Built:** staff logins with roles, locations, employee details, consent, face registration,
-time in / time out by face or approval PIN, attendance list with corrections, hours report, hourly wages, basic pay, and SSS, PhilHealth and
+time in / time out by face or approval PIN, attendance list with corrections, hours report, hourly wages, basic and holiday pay, and SSS, PhilHealth and
 Pag-IBIG details.
 **Not built yet:** work schedules, lateness, overtime, break rules, deductions and net pay.
 
@@ -17,7 +17,7 @@ Pag-IBIG details.
 | Create an approval PIN | yes | yes | yes |
 | See attendance and reports | yes | yes | yes |
 | Correct attendance, stores, devices | yes | yes | - |
-| See and change wages, benefits and pay | yes | yes | - |
+| See and change wages, benefits, holidays and pay | yes | yes | - |
 
 The database enforces these (`private.can_manage`, `private.is_hr`, `private.is_staff`).
 New users get a temporary password that they must change. Users are turned off, not deleted.
@@ -56,6 +56,9 @@ HR and super admins set these on the employee's page. Managers can't read them, 
   Its type is basic or training, because the payslip will list those hours apart.
 - **Show pay** in Reports adds basic pay: hours × the wage on the day the shift started. Each shift is
   rounded to the centavo, so the days add up to the total. Hours without a wage are flagged.
+- **Holidays** lists dates, types and the percentage of the wage paid for hours worked. A shift counts
+  for the day it started. A new percentage counts for holidays from today on; past ones keep theirs.
+  Pay for a holiday that was not worked is not computed.
 - Contributions are monthly amounts typed by HR. They are only kept, not computed or deducted.
 
 ## Signing in
