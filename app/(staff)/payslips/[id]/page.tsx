@@ -2,11 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { Payslip } from "@/components/Payslip";
+import { centavos, getRates, rateOn } from "@/lib/pay";
 import { getSlips, onPayroll } from "@/lib/payslip";
 import { readRange } from "@/lib/report";
 import { requireHr } from "@/lib/supabase";
 import { longDay, manilaDate, manilaTime, rangeName } from "@/lib/time";
-import { NotPaidButton, PaidButton, PrintSlips, RemoveDraftButton, ReopenButton, SlipForm } from "../SlipForms";
+import { NotPaidButton, PaidButton, PrintSlips, RemoveDraftButton, ReopenButton } from "../SlipForms";
+import { SlipEditor } from "./SlipEditor";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string; to?: string }> };
 
@@ -15,10 +17,10 @@ export default async function PayslipPage({ params, searchParams }: Props) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const range = readRange(await searchParams);
-  const all = await getSlips(supabase, range);
+  const [all, rates] = await Promise.all([getSlips(supabase, range), getRates(supabase, id)]);
   const found = all.find((e) => e.person.id === id);
   if (!found) notFound();
-  const { person, row, others, now, entries, problems, shares, owed } = found;
+  const { person, row, others, now, entries, shares, owed } = found;
   // The same order as on the payroll page.
   const list = onPayroll(all), at = list.indexOf(found);
   const step = (e: typeof found | undefined, label: string) => e
@@ -43,7 +45,7 @@ export default async function PayslipPage({ params, searchParams }: Props) {
         <>
           {row?.final ? (
             <p className="success noprint">Finished on {manilaTime(row.finished_at!)}. It stays like this, also if attendance or wages change.{row.paid_on && <strong>Paid on {longDay(row.paid_on)}.</strong>}</p>
-          ) : problems.map((p) => <p className="warning noprint" key={p}>{p}</p>)}
+          ) : null}
           {changed && <p className="warning noprint"><strong>Attendance, wages or holidays changed after this was finished.</strong> Reopen it to use the new numbers.</p>}
           {row?.final ? (
             <>
@@ -55,13 +57,8 @@ export default async function PayslipPage({ params, searchParams }: Props) {
               <Payslip slip={row.final} />
             </>
           ) : (
-            <div className="split slipform">
-              <div className="stack">
-                <Payslip slip={now} draft />
-                {row && <div className="noprint"><RemoveDraftButton id={row.id} /></div>}
-              </div>
-              <SlipForm key={id} employeeId={id} range={range} entries={entries} shares={shares} owed={owed} />
-            </div>
+            <SlipEditor key={`${id} ${range.from} ${range.to}`} person={person} range={range} shifts={found.shifts} types={found.typeNames}
+              wage={centavos(rateOn(rates, range.to)?.hourly_rate ?? 0)} entries={entries} shares={shares} owed={owed} draftId={row?.id} />
           )}
         </>
       )}

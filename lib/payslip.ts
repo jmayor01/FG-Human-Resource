@@ -84,6 +84,34 @@ export function buildSlip(person: Person, range: Range, shifts: Shift[], types: 
   };
 }
 
+const LIMIT = 999999;
+
+/** Reads one box: amounts in centavos, quantities as typed. Empty is null, and undefined is not a number. */
+export function readEntry(field: string, typed: string): number | null | undefined {
+  const text = typed.trim().replace(/,/g, "");
+  if (!text) return null;
+  const pattern = field === "adjustment" ? /^-?\d+(\.\d{1,2})?$/ : /^\d+(\.\d{1,2})?$/;
+  if (!pattern.test(text) || Math.abs(Number(text)) > LIMIT) return undefined;
+  return field.endsWith("_qty") ? Number(text) : Math.round(Number(text) * 100);
+}
+
+/** Overtime past 8 hours on an ordinary day adds a quarter of the hourly wage. */
+export const OVERTIME_PERCENT = 25;
+export const DAY_HOURS = 8;
+
+/** What a quantity is worth at an hourly wage in centavos. For overtime this is only the extra. */
+export function worth(row: (typeof TIME_ROWS)[number], quantity: number, wage: number) {
+  const hours = row.unit === "Days" ? quantity * DAY_HOURS : row.unit === "Minutes" ? quantity / 60 : quantity;
+  return Math.round((hours * wage * (row.key === "ot" ? OVERTIME_PERCENT : 100)) / 100);
+}
+
+/** Hours past 8 on each day, added up. */
+export function hoursOver(shifts: Shift[]) {
+  const days = Map.groupBy(shifts.filter((s) => s.minutes !== null), (s) => s.day);
+  const minutes = [...days.values()].reduce((sum, day) => sum + Math.max(0, day.reduce((all, s) => all + s.minutes!, 0) - DAY_HOURS * 60), 0);
+  return Math.round(minutes / 0.6) / 100;
+}
+
 /** Why a payslip can't be finished yet, in words for HR. */
 export function slipProblems(shifts: Shift[], slip: Slip): string[] {
   const count = (test: (s: Shift) => boolean) => shifts.filter(test).length;
@@ -134,7 +162,7 @@ export async function getSlips(supabase: SupabaseClient, range: Range, employeeI
     const build = (typed: Entries) => buildSlip(person, range, shifts, typeNames, typed);
     const now = build(entries);
     return {
-      person, shifts, row, others: mine.filter((s) => s !== row), shares, owed: advance.balance, entries, build,
+      person, shifts, row, others: mine.filter((s) => s !== row), shares, owed: advance.balance, entries, build, typeNames,
       /** As it would be with today's attendance. */
       now,
       /** The finished payslip, or how it looks now. */

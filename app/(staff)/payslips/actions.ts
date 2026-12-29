@@ -1,12 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { peso } from "@/lib/pay";
-import { DEDUCTIONS, EXTRAS, getSlips, onPayroll, payState, slipProblems, TIME_ROWS, type Entries } from "@/lib/payslip";
+import { DEDUCTIONS, EXTRAS, getSlips, onPayroll, payState, readEntry, slipProblems, TIME_ROWS, type Entries } from "@/lib/payslip";
 import { readRange, type Range } from "@/lib/report";
 import { requireHr } from "@/lib/supabase";
 import type { FormResult } from "../employees/actions";
 
-const LIMIT = 999999;
 const FAILED = "Couldn't save the payslip. Please try again.";
 
 /** Saves what HR typed, and with the Finish button also keeps the payslip as it is now. */
@@ -16,16 +15,14 @@ export async function saveSlip(employeeId: string, asked: Range, _: FormResult, 
   if (range.from !== asked.from || range.to !== asked.to) return { error: "These dates are not valid." };
 
   const entries: Entries = {};
-  const read = (field: string, name: string, minus = false) => {
-    const text = String(form.get(field) ?? "").trim().replace(/,/g, "");
-    if (!text) return null;
-    if (!(minus ? /^-?\d+(\.\d{1,2})?$/ : /^\d+(\.\d{1,2})?$/).test(text) || Math.abs(Number(text)) > LIMIT) return `Check ${name}. Type numbers only, such as 250 or 250.50.`;
-    // Amounts in centavos, quantities as typed.
-    entries[field] = field.endsWith("_qty") ? Number(text) : Math.round(Number(text) * 100);
+  const read = (field: string, name: string) => {
+    const value = readEntry(field, String(form.get(field) ?? ""));
+    if (value === undefined) return `Check ${name}. Type numbers only, such as 250 or 250.50.`;
+    if (value !== null) entries[field] = value;
     return null;
   };
   const wrong = TIME_ROWS.map((r) => read(`${r.key}_qty`, r.name) ?? read(r.key, r.name))
-    .concat([...EXTRAS, ...DEDUCTIONS].map((r) => read(r.key, r.name, r.key === "adjustment"))).find((e) => e);
+    .concat([...EXTRAS, ...DEDUCTIONS].map((r) => read(r.key, r.name))).find((e) => e);
   if (wrong) return { error: wrong };
 
   const [found] = await getSlips(supabase, range, employeeId);

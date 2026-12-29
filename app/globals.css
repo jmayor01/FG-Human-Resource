@@ -172,7 +172,7 @@ details.person > table { width: calc(100% - 2.2rem); }
 fieldset { border: 1px solid var(--line); border-radius: 8px; padding: .5rem 1rem 1rem; margin: 0; min-width: 0; display: grid; gap: .75rem; }
 legend { font-weight: 700; padding: 0 .35rem; margin-left: -.35rem; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
-.pair .field { align-content: end; }
+.pair > .field { align-content: start; }
 .total { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .report td, .report th { padding-right: .4rem; } .report .num { padding-right: 0; }
 .report td { white-space: nowrap; font-size: 1rem; } .report td .muted { white-space: normal; font-size: .9rem; }
@@ -306,6 +306,7 @@ table.data, table.plain { background: var(--card); border: 1px solid var(--line)
   .split > aside { grid-column: 2; grid-row: 1; }
   .split.slipform .grid2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
   .split.slipform .slip { font-size: .85rem; }
+  .split.slipform .netnow { position: sticky; bottom: 0; background: var(--card); padding-block: .75rem; border-top: 1px solid var(--line); }
   .cards { grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); }
   .cards > .card { align-content: start; }
   .split .grid2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
@@ -314,6 +315,9 @@ table.data, table.plain { background: var(--card); border: 1px solid var(--line)
   .data tbody tr:hover, .plain tbody tr:hover, ul.list summary:hover { background: #f1f6f3; }
   .data tr.open .num:not(:has(strong)) { color: var(--muted); }
 }
+@media (min-width: 90rem) and (min-height: 46rem) { .split.slipform > .stack { position: sticky; top: 1rem; } }
+.netnow { display: grid; gap: .6rem; }
+.field [aria-invalid=true] { border-color: #b3261e; }
 /* A mouse needs less room than a finger. */
 @media (min-width: 60rem) and (pointer: fine) {
   body:has(.shell) { font-size: .97rem; }
