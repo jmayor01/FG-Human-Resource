@@ -13,6 +13,7 @@ function State({ found }: { found: Found }) {
   if (state === "paid") return <span className="tag good">Paid {shortDay(found.row!.paid_on!).split(", ")[1]}</span>;
   if (state === "finished") return <span className="tag good">Finished</span>;
   if (state === "fix") return <span className="tag warn">To fix</span>;
+  if (state === "dtr") return <span className="tag warn">{found.dtr === "submitted" ? "DTR to approve" : "No DTR yet"}</span>;
   if (state === "other") return <span className="tag">On {rangeName({ from: found.others[0].from_day, to: found.others[0].to_day })}</span>;
   return <span className="tag">{{ draft: "Draft", ready: "Not started", none: "No hours" }[state]}</span>;
 }
@@ -40,6 +41,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
       <div className="stats">
         <div><strong>{finished.length} of {all.length}</strong>Finished</div>
         <div><strong>{all.filter((e) => payState(e) === "fix").length}</strong>To fix</div>
+        <div><strong>{all.filter((e) => payState(e) === "dtr").length}</strong>Waiting for a DTR</div>
         <div><strong>{peso(sum("net", finished))}</strong>Net pay, finished</div>
         <div><strong>{peso(sum("net", unpaid))}</strong>Not paid yet</div>
       </div>
@@ -47,6 +49,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
         {ready.length > 0 && <FinishAllButton range={range} count={ready.length} early={range.to >= today} />}
         {unpaid.length > 0 && <PaidButton ids={unpaid.map((e) => e.row!.id)} today={today} label={`Mark ${unpaid.length} as paid`} />}
         {finished.length > 0 && <Link className="btn plain" href={`/payslips/print?${dates}`}>Print finished payslips</Link>}
+        <Link className="btn plain" href={`/dtr?${dates}`}>DTR approval</Link>
         <a className="btn plain" href={`/payslips/download?${dates}`}>Excel</a>
       </div>
       <table className="data">

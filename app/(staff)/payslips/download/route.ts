@@ -4,7 +4,7 @@ import { DEDUCTIONS, EXTRAS, getSlips, onPayroll, payState, type Slip } from "@/
 import { readRange } from "@/lib/report";
 import { requireHr } from "@/lib/supabase";
 
-const STATE = { paid: "Paid", finished: "Finished", fix: "To fix", draft: "Draft", ready: "Not started" };
+const STATE = { dtr: "Waiting for the DTR", paid: "Paid", finished: "Finished", fix: "To fix", draft: "Draft", ready: "Not started" };
 
 /** Overtime hours. Payslips finished before hours per store were kept have only their overtime row. */
 const overtime = (s: Slip) => {

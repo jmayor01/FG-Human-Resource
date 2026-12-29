@@ -38,7 +38,7 @@ export async function saveSlip(employeeId: string, asked: Range, _: FormResult, 
   }
   const { entries: complete, slip } = found.build(entries);
   if (finish) {
-    const [problem] = slipProblems(found.shifts, slip);
+    const [problem] = slipProblems(found.shifts, slip, found.dtr);
     if (problem) return { error: `Not finished. ${problem}` };
   }
   const values = { entries: complete, final: finish ? slip : null };

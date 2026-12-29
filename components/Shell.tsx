@@ -14,6 +14,7 @@ const GROUPS: { name?: string; places: Place[] }[] = [
   { name: "People", places: [
     { href: "/employees", name: "Employees", icon: "people", tab: true },
     { href: "/attendance", name: "Attendance", icon: "clock", tab: true },
+    { href: "/dtr", name: "DTR approval", icon: "check" },
     { href: "/reports", name: "Reports", icon: "report", tab: true },
   ] },
   { name: "Payroll", places: [

@@ -15,20 +15,24 @@ export default async function OverviewPage() {
   const today = manilaDate();
   const hr = isHr(staff.role);
   const range = periodOf("half", today);
-  const [{ stores }, employees, shifts, payroll, rates, holidays] = await Promise.all([
+  const [{ stores }, employees, shifts, payroll, rates, holidays, waiting] = await Promise.all([
     getStores(supabase),
     supabase.from("employees").select("id, first_name, last_name, face_templates(id)").eq("status", "active").order("last_name"),
     getShifts(supabase, addDays(today, -LOOK_BACK), today),
     hr ? getSlips(supabase, range).then(onPayroll) : [],
     hr ? getRates(supabase) : [],
     hr ? getHolidays(supabase, today, addDays(today, 60)) : [],
+    // Submitted and not approved, or sent back.
+    supabase.from("dtrs").select("from_day, to_day, submitted_at").is("approved_at", null),
   ]);
-  if (employees.error) throw employees.error;
+  if (employees.error ?? waiting.error) throw employees.error ?? waiting.error;
   const working = shifts.filter(atWork);
   const came = new Set(shifts.filter((s) => s.day === today).map((s) => s.employeeId)).size;
   const broken = shifts.filter(isProblem).reverse();
   // Each one only for those who can do the next step.
   const breaks = shifts.filter((s) => (s.check?.state === "check" ? staff.role !== "hr" : s.check && hr)).reverse();
+  const dtrs = [...Map.groupBy(waiting.data!.filter((d) => (d.submitted_at ? hr : staff.role !== "hr")), (d) => `${d.from_day} ${d.to_day} ${d.submitted_at ? "yes" : ""}`).values()]
+    .map((list) => ({ from: list[0].from_day as string, to: list[0].to_day as string, count: list.length, submitted: !!list[0].submitted_at }));
   const noFace = employees.data.filter((e) => e.face_templates.length === 0);
   const noWage = hr ? employees.data.filter((e) => !rateOn(rates.filter((r) => r.employee_id === e.id), today)) : [];
   const finished = payroll.filter((e) => e.row?.final);
@@ -52,8 +56,14 @@ export default async function OverviewPage() {
       <div className="cards">
         <section className="card">
           <h2>To do</h2>
-          {broken.length + breaks.length + noFace.length + noWage.length === 0 ? <p className="muted">Nothing needs fixing.</p> : (
+          {dtrs.length + broken.length + breaks.length + noFace.length + noWage.length === 0 ? <p className="muted">Nothing needs fixing.</p> : (
             <ul className="records">
+              {dtrs.map((d) => (
+                <li key={`${d.from}${d.to}${d.submitted}`}>
+                  <span><strong>{d.count === 1 ? "1 DTR" : `${d.count} DTRs`} {d.submitted ? "to approve" : "sent back by HR"}</strong><br /><span className="muted">{rangeName(d)}</span></span>
+                  <Link className="linklike" href={`/dtr?from=${d.from}&to=${d.to}`}>{d.submitted ? "Approve" : "Check"}</Link>
+                </li>
+              ))}
               {broken.slice(0, 6).map((s) => (
                 <li key={s.employeeId + (s.timeIn ?? s.timeOut)}>
                   <span><strong>{s.name}</strong><br /><span className="muted">{STATUS[s.status]} on {shortDay(s.day)}, {s.store}</span></span>
@@ -84,6 +94,13 @@ export default async function OverviewPage() {
             </div>
           ))}
         </section>
+        {staff.role !== "hr" && (
+          <section className="card">
+            <h2>DTR, {rangeName(range)}</h2>
+            <p className="muted">Check the days, times and breaks of each employee, then submit them to HR.</p>
+            <Link className="btn plain" href={`/dtr?${dates}`}>Check time records</Link>
+          </section>
+        )}
         {hr && (
           <section className="card">
             <h2>Payroll, {rangeName(range)}</h2>

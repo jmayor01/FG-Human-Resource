@@ -180,6 +180,9 @@ legend { font-weight: 700; padding: 0 .35rem; margin-left: -.35rem; }
 .total { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .report td, .report th { padding-right: .4rem; } .report .num { padding-right: 0; }
 .report td { white-space: nowrap; font-size: 1rem; } .report td .muted { white-space: normal; font-size: .9rem; } .report td .bad { display: inline-block; white-space: normal; }
+.nameline { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .85rem; } .nameline > :first-child { flex: 1 1 14rem; min-width: 0; }
+@media (max-width: 26rem) { .report td, .report th { font-size: .95rem; padding-right: .3rem; } }
+@media (max-width: 22rem) { .report td { white-space: normal; } }
 .dates .field { flex: 1 1 9rem; }
 .row.dates { align-items: end; }
 .printonly { display: none; }
@@ -295,6 +298,34 @@ table.data, table.plain { background: var(--card); border: 1px solid var(--line)
   .stats strong { font-size: 1.4rem; }
 }
 @media (min-width: 48rem) { .phone { display: none !important; } }
+
+/* Attendance of a day. With room each person is a line of a table, and otherwise the times go below the name. */
+.daylog { container-type: inline-size; min-width: 0; }
+.daylog .heads { display: none; }
+.daylog summary { flex-wrap: wrap; row-gap: .6rem !important; }
+.daylog summary .grow { flex: 1 1 0; min-width: 7rem; }
+.daylog summary::after { order: 1; }
+.cells { order: 2; flex: 1 0 100%; display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: .5rem; font-variant-numeric: tabular-nums; }
+.cells small { display: block; color: var(--muted); font-size: .8rem; }
+.cells .when { display: block; font-size: .85rem; white-space: nowrap; }
+.daydetail { display: grid; gap: 1rem; align-items: start; }
+.daydetail > .stack { gap: .75rem; } .daydetail .records { margin: 0; }
+.steplist td { font-size: 1rem; } .steplist .next { display: block; font-size: .85rem; color: var(--muted); }
+.steplist td:nth-child(2), .steplist td:nth-child(3) { white-space: nowrap; }
+.steplist tr.break td { background: var(--warn-bg); }
+.steplist tr.break td:first-child, .steplist tr.work td:first-child, .steplist tr.away td:first-child { padding-left: .6rem; border-left: 4px solid var(--brand); }
+.steplist tr.break td:first-child { border-left-color: #b45309; } .steplist tr.away td:first-child { border-left-color: var(--line); }
+.steplist .num { padding-right: .6rem; }
+h2.small { font-size: 1rem; margin-bottom: 0 !important; }
+@container (max-width: 55.99rem) { .cells > :nth-child(2) .when { display: none; } }
+@container (min-width: 56rem) {
+  .daylog .heads, .daylog details.person > summary { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 5.25rem 10.5rem 5.25rem 7.5rem 9.5rem .8rem; gap: .85rem; align-items: center; }
+  .daylog .heads { padding: 0 1.1rem .4rem; color: var(--muted); font-size: .9rem; font-weight: 600; }
+  .daylog .cells { display: contents; }
+  .daylog summary::after { order: 0; }
+  .cells small { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .daydetail { grid-template-columns: 1fr 1fr; gap: 2rem; }
+}
 
 /* Computers: the whole width, with what you do beside what you see. */
 @media (min-width: 60rem) {

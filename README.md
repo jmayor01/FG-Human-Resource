@@ -55,8 +55,13 @@ the setup after 400 days at most, or when its site data is cleared.
 - Attendance and Reports show all stores or one. A shift belongs to the store where it started.
 - Employees log their breaks at the store with **Start break** and **End break**. A break is a time out and a time in
   with `is_break`. Work after a break counts for the day the shift started, also past midnight.
+- **Attendance** shows each person's time in, breaks, time out and hours for a day. Opening one lists the work and
+  breaks in order with their totals. Reports and the Excel files have the break time too.
 - A full day (8 hours) without a break, or 30 minutes timed out, is flagged. A manager says when the break was or that
   there was none, and then HR approves it or sends it back. Until then the payslip can't be finished.
+- **DTR approval:** for each pay period a manager checks an employee's daily time record and submits it, and then HR
+  approves it or sends it back. The payslip needs an approved DTR of the same dates. When attendance changes after that,
+  the DTR has to be submitted again. HR can't submit, managers can't approve, and Super Admins can do both.
 - Records are never edited or deleted. HR cancels one, with a reason, and adds another.
 
 ## Pay and benefits

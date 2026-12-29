@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAdvances, settle } from "./advances";
 import { BENEFITS, centavos, contribution, peso, shiftPay, type Benefit } from "./pay";
+import { dtrProblem, dtrState, getDtrs, type DtrState } from "./dtr";
 import { atWork, getReport, isProblem, type Range, type Shift } from "./report";
 
 /** Rows with a quantity and an amount. A minus amount is taken off the gross pay. */
@@ -131,7 +132,7 @@ export function worth(row: (typeof TIME_ROWS)[number], quantity: number, wage: n
 }
 
 /** Why a payslip can't be finished yet, in words for HR. */
-export function slipProblems(shifts: Shift[], slip: Slip): string[] {
+export function slipProblems(shifts: Shift[], slip: Slip, dtr: DtrState | null): string[] {
   const count = (test: (s: Shift) => boolean) => shifts.filter(test).length;
   const missing = count(isProblem), breaks = count((s) => !!s.check);
   return [
@@ -140,7 +141,8 @@ export function slipProblems(shifts: Shift[], slip: Slip): string[] {
     count(atWork) > 0 && "This employee is timed in right now. Wait for the time out.",
     count((s) => s.minutes !== null && !s.rate) > 0 && "Some hours have no wage. Set it, or an earlier start date, on the employee's page.",
     slip.net < 0 && "The deductions are more than the pay.",
-  ].filter((p) => p !== false);
+    dtrProblem(dtr),
+  ].filter((p) => p !== false && p !== null);
 }
 
 /** Everything needed for the payslips of these dates, for all employees or one. Only for HR and super admins. */
@@ -150,7 +152,7 @@ export async function getSlips(supabase: SupabaseClient, range: Range, employeeI
   const rows = supabase.from("payslips").select("id, employee_id, from_day, to_day, entries, final, finished_at, paid_on");
   const monthly = supabase.from("payslips").select("employee_id, from_day, to_day, entries, final").not("final", "is", null).gte("to_day", `${inMonthOf}-01`).lt("to_day", nextMonth(inMonthOf));
   const shared = supabase.from("benefits").select("employee_id, kind, employee_share");
-  const [employees, slips, inMonth, benefits, types, totals, advances] = await Promise.all([
+  const [employees, slips, inMonth, benefits, types, totals, advances, dtrs] = await Promise.all([
     employeeId ? people.eq("id", employeeId) : people,
     (employeeId ? rows.eq("employee_id", employeeId) : rows).lte("from_day", range.to).gte("to_day", range.from).returns<SlipRow[]>(),
     (employeeId ? monthly.eq("employee_id", employeeId) : monthly).returns<SlipRow[]>(),
@@ -158,6 +160,7 @@ export async function getSlips(supabase: SupabaseClient, range: Range, employeeI
     supabase.from("holiday_types").select("name").order("percent", { ascending: false }).order("name"),
     getReport(supabase, range.from, range.to, true),
     getAdvances(supabase, employeeId),
+    getDtrs(supabase, range),
   ]);
   const error = employees.error ?? slips.error ?? inMonth.error ?? benefits.error ?? types.error;
   if (error) throw error;
@@ -166,6 +169,8 @@ export async function getSlips(supabase: SupabaseClient, range: Range, employeeI
 
   return employees.data!.map((person) => {
     const shifts = totals.find((t) => t.id === person.id)?.shifts ?? [];
+    // Without attendance there is no time record to approve.
+    const dtr = shifts.length > 0 ? dtrState(shifts, dtrs.get(person.id)) : null;
     const mine = slips.data!.filter((s) => s.employee_id === person.id);
     const row = mine.find(isThis);
     const finished = inMonth.data!.filter((s) => s.employee_id === person.id && !isThis(s));
@@ -181,12 +186,12 @@ export async function getSlips(supabase: SupabaseClient, range: Range, employeeI
     const build = (typed: Entries) => completeSlip(person, range, shifts, typeNames, typed, month);
     const { entries, slip: now } = build(row?.entries ?? (advance.due > 0 ? { cash: advance.due } : {}));
     return {
-      person, shifts, row, others: mine.filter((s) => s !== row), month, owed: advance.balance, entries, build, typeNames,
+      person, shifts, row, others: mine.filter((s) => s !== row), month, owed: advance.balance, entries, build, typeNames, dtr,
       /** As it would be with today's attendance. */
       now,
       /** The finished payslip, or how it looks now. */
       slip: row?.final ?? now,
-      problems: [...slipProblems(shifts, now),
+      problems: [...slipProblems(shifts, now, dtr),
         ...(!row?.final && (entries.cash ?? 0) > advance.balance ? ["The cash advance on it is more than what is left to repay."] : [])],
       minutes: shifts.reduce((sum, s) => sum + (s.minutes ?? 0), 0),
     };
@@ -197,11 +202,11 @@ export type Found = Awaited<ReturnType<typeof getSlips>>[number];
 /** Those who belong on the payroll of these dates. */
 export const onPayroll = (all: Found[]) => all.filter((e) => e.shifts.length > 0 || e.row || e.others.length > 0 || e.person.status === "active");
 
-export type PayState = "paid" | "finished" | "other" | "fix" | "draft" | "ready" | "none";
+export type PayState = "paid" | "finished" | "other" | "fix" | "dtr" | "draft" | "ready" | "none";
 export const payState = (e: Found): PayState =>
   e.row?.final ? (e.row.paid_on ? "paid" : "finished")
   : !e.row && e.others.length > 0 ? "other"
-  : e.problems.length > 0 && (e.shifts.length > 0 || e.row) ? "fix"
+  : e.problems.length > 0 && (e.shifts.length > 0 || e.row) ? (e.problems.length === 1 && dtrProblem(e.dtr) ? "dtr" : "fix")
   : e.row ? "draft" : e.minutes > 0 ? "ready" : "none";
 
 export const nextMonth = (month: string) => {

@@ -93,10 +93,12 @@ type BreakProps = {
   /** Who checked it. */
   by: string;
   canCheck: boolean; canApprove: boolean;
+  /** Said when this person can't approve it here. */
+  waits?: string;
 };
 
 /** A full day without a break: first a manager says what happened, then HR approves it. */
-export function BreakSteps({ employeeId, day, check, startedAt, by, canCheck, canApprove }: BreakProps) {
+export function BreakSteps({ employeeId, day, check, startedAt, by, canCheck, canApprove, waits = "Waiting for HR to approve" }: BreakProps) {
   const [times, setTimes] = useState({ start: "12:00", end: "13:00" });
   // On a night shift, a time before the start of the shift is on the next day.
   const at = (clock: string) => {
@@ -108,7 +110,7 @@ export function BreakSteps({ employeeId, day, check, startedAt, by, canCheck, ca
       ? `Break from ${manilaClock(check.start)} to ${manilaClock(check.end!)} (${hours(Math.round((Date.parse(check.end!) - Date.parse(check.start)) / 60000))}).` : "No break was taken.";
     return (
       <div className="warning">
-        <p><strong>{canApprove ? "Approve the break" : "Waiting for HR to approve"}</strong></p>
+        <p><strong>{canApprove ? "Approve the break" : waits}</strong></p>
         <p>{by} checked it: {said}{check.note && ` ${check.note}`}</p>
         {canApprove && (
           <div className="row">

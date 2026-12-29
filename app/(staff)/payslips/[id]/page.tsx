@@ -58,7 +58,7 @@ export default async function PayslipPage({ params, searchParams }: Props) {
             </>
           ) : (
             <SlipEditor key={`${id} ${range.from} ${range.to}`} person={person} range={range} shifts={found.shifts} types={found.typeNames}
-              wage={centavos(rateOn(rates, range.to)?.hourly_rate ?? 0)} entries={entries} month={month} owed={owed} draftId={row?.id} />
+              wage={centavos(rateOn(rates, range.to)?.hourly_rate ?? 0)} entries={entries} month={month} owed={owed} dtr={found.dtr} draftId={row?.id} />
           )}
         </>
       )}

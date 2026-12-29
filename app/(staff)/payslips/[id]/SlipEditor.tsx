@@ -6,6 +6,7 @@ import { BENEFITS, HOLIDAY_OVERTIME_PERCENT, OVERTIME_PERCENT, peso } from "@/li
 import {
   completeSlip, DAY_HOURS, DEDUCTIONS, dueShare, EXTRAS, readEntry, slipProblems, TIME_ROWS, worth, type Entries, type Month,
 } from "@/lib/payslip";
+import type { DtrState } from "@/lib/dtr";
 import type { Range, Shift } from "@/lib/report";
 import { saveSlip } from "../actions";
 import { RemoveDraftButton } from "../SlipForms";
@@ -22,6 +23,7 @@ type Props = {
   month: Month;
   /** Cash advances still to repay. */
   owed: number;
+  dtr: DtrState | null;
   draftId?: string;
 };
 type TimeRow = (typeof TIME_ROWS)[number];
@@ -34,7 +36,7 @@ const toTexts = (entries: Entries) =>
   Object.fromEntries(FIELDS.map((f) => [f, f.endsWith("_qty") ? String(entries[f] || "") : toText(entries[f] ?? 0)]));
 
 /** The payslip beside its form. It follows every key that is typed. */
-export function SlipEditor({ person, range, shifts, types, wage, entries, month, owed, draftId }: Props) {
+export function SlipEditor({ person, range, shifts, types, wage, entries, month, owed, dtr, draftId }: Props) {
   const [state, submit, pending] = useKeptForm(saveSlip.bind(null, person.id, range), null, (r) => !!r?.error);
   const [texts, setTexts] = useState(() => toTexts(entries));
   /** Contributions that HR typed. The others are computed. */
@@ -58,7 +60,7 @@ export function SlipEditor({ person, range, shifts, types, wage, entries, month,
     if (value) typed[field] = value;
   }
   const { slip, entries: complete } = completeSlip(person, range, shifts, types, typed, month);
-  const problems = slipProblems(shifts, slip);
+  const problems = slipProblems(shifts, slip, dtr);
   const unsaved = !!draftId && (FIELDS.some((f) => !isComputed(f) && (typed[f] ?? 0) !== (entries[f] ?? 0)) || KINDS.some((k) => own.includes(k) !== !!entries[`${k}_own`]));
 
   /** Lates, undertime and absences are already unpaid, so nothing is filled in for them. */

@@ -12,6 +12,7 @@ export type Shift = {
   /** The Philippine date the work started. After a break or a move past midnight that is still the first day. */
   day: string;
   store: string;
+  storeId: string;
   timeIn: string | null;
   timeOut: string | null;
   minutes: number | null;
@@ -19,6 +20,11 @@ export type Shift = {
   /** It ended with the start of a break, or started with the end of one. */
   break: boolean;
   back: boolean;
+  /** Minutes of the break that ended when this shift started. They are not in the hours. */
+  rest: number;
+  /** When and where that break started, also when the shift before it is left out of the list. */
+  restFrom?: string;
+  restAt?: string;
   /** Only on the last shift of a full day without a break. */
   check?: BreakCheck;
   /** How many of the minutes are overtime, in full hours a day, and how many are past the last full hour and not paid. */
@@ -40,7 +46,9 @@ type CheckRow = {
 export type BreakCheck = {
   state: "check" | "approve"; start: string | null; end: string | null; note: string | null; by: string | null; at: string | null; sentBack: string | null;
 };
-export type Total = { id: string; no: string; name: string; days: number; minutes: number; overtime: number; unpaid: number; problems: number; breaks: number; shifts: Shift[];
+export type Total = { id: string; no: string; name: string; days: number; minutes: number; overtime: number; unpaid: number; problems: number; breaks: number;
+  /** Minutes of break. */
+  rest: number; shifts: Shift[];
   /** Pay in centavos, how much of it is extra for holidays and pay for overtime, and the minutes left out of it because no wage was set for that day. */
   pay: number; holidayPay: number; overtimePay: number; noWage: number };
 
@@ -48,8 +56,6 @@ export const STATUS = { ok: "", working: "Still working", no_out: "No time out",
 /** A record is missing, so the hours are not right. */
 export const isProblem = (s: Shift) => s.status === "no_in" || s.status === "no_out" || s.status === "no_back";
 export const atWork = (s: Shift) => s.status === "working" || s.status === "on_break";
-/** Minutes of break on these shifts of one employee. */
-export const breakMinutes = (list: Shift[]) => list.slice(1).reduce((sum, s, i) => sum + (s.back && list[i].break ? Math.round(minutesTo(list[i], s)) : 0), 0);
 
 const isDay = (text?: string): text is string =>
   !!text && /^\d{4}-\d{2}-\d{2}$/.test(text) && new Date(`${text}T00:00:00Z`).toJSON()?.slice(0, 10) === text;
@@ -93,10 +99,47 @@ export async function getShifts(supabase: SupabaseClient, from: string, to: stri
   ]);
   if (error ?? checks.error) throw error ?? checks.error;
   for (const day of Map.groupBy(data as Shift[], (s) => `${s.employeeId} ${s.day}`).values()) {
+    day.forEach((s, i) => {
+      const before = day[i - 1];
+      s.rest = 0;
+      if (!before?.break) return;
+      if (s.back) [s.rest, s.restFrom, s.restAt] = [clockMinutes(before.timeOut!, s.timeIn!), before.timeOut!, before.store];
+      // They timed out without ending their break, so that is what is missing.
+      else if (s.status === "no_in") s.status = "no_back";
+    });
     markOvertime(day);
     markBreak(day, checks.data!.find((c) => c.employee_id === day[0].employeeId && c.day === day[0].day));
   }
   return data;
+}
+
+/** From one clock minute to the other, as the database counts work. */
+export const clockMinutes = (from: string, to: string) => Math.floor(Date.parse(to) / 60000) - Math.floor(Date.parse(from) / 60000);
+
+export type Step = { kind: "work" | "break" | "away"; from: string | null; to: string | null; minutes: number | null; place: string; missing?: "in" | "out" | "back" };
+
+/** One employee's day, or their part of it at one store: the totals, and each step of it in order. */
+export function readDay(shifts: Shift[]) {
+  const steps: Step[] = [], add = (key: "minutes" | "rest" | "overtime") => shifts.reduce((total, s) => total + (s[key] ?? 0), 0);
+  shifts.forEach((s, i) => {
+    const before = shifts[i - 1];
+    if (s.rest) steps.push({ kind: "break", from: s.restFrom!, to: s.timeIn, minutes: s.rest, place: s.restAt! });
+    // Time away that nobody called a break. A move takes no time.
+    else if (before?.timeOut && !before.break && s.timeIn && clockMinutes(before.timeOut, s.timeIn) > 0)
+      steps.push({ kind: "away", from: before.timeOut, to: s.timeIn, minutes: clockMinutes(before.timeOut, s.timeIn), place: "" });
+    steps.push({ kind: "work", from: s.timeIn, to: s.timeOut, minutes: s.minutes, place: s.store, missing: !s.timeIn ? "in" : s.status === "no_out" ? "out" : undefined });
+    const unended = s.break && (s.status === "no_back" || shifts[i + 1]?.status === "no_back");
+    if (s.status === "on_break" || unended) steps.push({ kind: "break", from: s.timeOut, to: null, minutes: null, place: s.store, missing: unended ? "back" : undefined });
+  });
+  const last = shifts.at(-1);
+  return {
+    steps, breaks: steps.filter((s) => s.kind === "break"),
+    timeIn: shifts[0]?.timeIn ?? null,
+    // The start of a break is not the end of the day.
+    timeOut: last && !last.break ? last.timeOut : null,
+    minutes: add("minutes"), rest: add("rest"), overtime: add("overtime"),
+    stores: [...new Set(shifts.map((s) => s.store))].join(", "),
+  };
 }
 
 /** Time away between two shifts that counts as a break, when the employee timed out for it. */
@@ -141,11 +184,12 @@ export async function getReport(supabase: SupabaseClient, from: string, to: stri
   for (const shift of shifts) {
     if (store && shift.store !== store) continue;
     const total = totals.get(shift.employeeId)
-      ?? { id: shift.employeeId, no: shift.employeeNo, name: shift.name, days: 0, minutes: 0, overtime: 0, unpaid: 0, problems: 0, breaks: 0, shifts: [], pay: 0, holidayPay: 0, overtimePay: 0, noWage: 0 };
+      ?? { id: shift.employeeId, no: shift.employeeNo, name: shift.name, days: 0, minutes: 0, overtime: 0, unpaid: 0, problems: 0, breaks: 0, rest: 0, shifts: [], pay: 0, holidayPay: 0, overtimePay: 0, noWage: 0 };
     totals.set(shift.employeeId, total);
     total.shifts.push(shift);
     total.minutes += shift.minutes ?? 0;
     total.overtime += shift.overtime;
+    total.rest += shift.rest;
     total.unpaid += shift.unpaid;
     shift.holiday = holidayOn.get(shift.day);
     if (withPay && shift.minutes !== null) {

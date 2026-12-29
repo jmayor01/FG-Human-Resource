@@ -1,13 +1,14 @@
 import Link from "next/link";
+import { DayRows } from "@/components/DayRows";
 import { Avatar } from "@/components/Icon";
 import { PeriodPicker } from "@/components/PeriodPicker";
 import { StorePicker } from "@/components/StorePicker";
 import { peso } from "@/lib/pay";
-import { atWork, getReport, readRange, STATUS, type Range, type Shift } from "@/lib/report";
+import { getReport, readRange, type Range } from "@/lib/report";
 import { isHr } from "@/lib/roles";
 import { getStores } from "@/lib/stores";
 import { requireStaff } from "@/lib/supabase";
-import { hours, longDay, manilaClock, manilaDate, manilaTime, shortDay } from "@/lib/time";
+import { hours, longDay, manilaTime } from "@/lib/time";
 import { PrintButton } from "./PrintButton";
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; pay?: string; store?: string }> }) {
@@ -21,10 +22,6 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const totals = await getReport(supabase, from, to, pay, store?.name);
   const problems = totals.reduce((sum, t) => sum + t.problems, 0);
   const sum = (key: "minutes" | "pay" | "holidayPay" | "overtimePay" | "noWage" | "unpaid") => totals.reduce((total, t) => total + t[key], 0);
-  // A shift past midnight ends on another date.
-  const out = (s: Shift) => s.timeOut && (
-    <>{manilaClock(s.timeOut)}{manilaDate(new Date(s.timeOut)) !== s.day && <><br /><span className="muted">next day</span></>}</>
-  );
 
   return (
     <>
@@ -77,10 +74,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </aside>
           <div className="stack">
           <table className="printonly summary">
-            <thead><tr><th>Employee</th><th className="num">Days</th><th className="num">Hours</th><th className="num">Overtime</th>{pay && <th className="num">Pay</th>}<th className="num">To fix</th></tr></thead>
+            <thead><tr><th>Employee</th><th className="num">Days</th><th className="num">Hours</th><th className="num">Overtime</th><th className="num">Breaks</th>{pay && <th className="num">Pay</th>}<th className="num">To fix</th></tr></thead>
             <tbody>
               {totals.map((t) => (
-                <tr key={t.id}><td>{t.name} <span className="muted">{t.no}</span></td><td className="num">{t.days}</td><td className="num"><strong>{hours(t.minutes)}</strong></td><td className="num">{t.overtime ? hours(t.overtime) : ""}</td>{pay && <td className="num">{peso(t.pay)}</td>}<td className="num">{t.problems || ""}</td></tr>
+                <tr key={t.id}><td>{t.name} <span className="muted">{t.no}</span></td><td className="num">{t.days}</td><td className="num"><strong>{hours(t.minutes)}</strong></td><td className="num">{t.overtime ? hours(t.overtime) : ""}</td><td className="num">{t.rest ? hours(t.rest) : ""}</td>{pay && <td className="num">{peso(t.pay)}</td>}<td className="num">{t.problems || ""}</td></tr>
               ))}
             </tbody>
           </table>
@@ -92,7 +89,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <Avatar first={t.name.split(", ")[1] ?? ""} last={t.name} />
                     <span className="grow">
                       <strong>{t.name}</strong><br />
-                      <span className="muted">{t.no} · {t.days === 1 ? "1 day" : `${t.days} days`}{t.overtime > 0 && ` · ${hours(t.overtime)} overtime`}</span>
+                      <span className="muted">{t.no} · {t.days === 1 ? "1 day" : `${t.days} days`}{t.overtime > 0 && ` · ${hours(t.overtime)} overtime`}{t.rest > 0 && ` · ${hours(t.rest)} breaks`}</span>
                       {t.problems > 0 && <> <span className="tag warn">{t.problems} to fix</span></>}
                       {t.breaks > 0 && <> <span className="tag warn">{t.breaks === 1 ? "1 break" : `${t.breaks} breaks`} to check</span></>}
                       {t.noWage > 0 && <> <span className="tag warn">{t.noWage === t.minutes ? "No wage set" : `${hours(t.noWage)} without a wage`}</span></>}
@@ -100,30 +97,18 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <span className="total"><strong>{hours(t.minutes)}</strong>{pay && <><br />{peso(t.pay)}</>}</span>
                   </summary>
                   <table>
-                    <thead><tr><th>Date</th><th>In</th><th>Out</th><th className="num">Hours</th></tr></thead>
+                    <thead><tr><th>Date</th><th>In</th><th>Out</th><th className="num wide">Breaks</th><th className="num">Hours</th></tr></thead>
                     <tbody>
-                      {t.shifts.map((s) => (
-                        <tr key={s.timeIn ?? s.timeOut}>
-                          <td><Link href={`/attendance?day=${s.day}&who=${t.id}${store ? `&store=${store.id}` : ""}`}>{shortDay(s.day)}</Link><br /><span className="muted">{s.store}</span>{s.holiday && <><br /><span className="muted"><strong>{s.holiday.name}</strong> {s.holiday.percent}%</span></>}</td>
-                          <td>{s.timeIn ? manilaClock(s.timeIn) : "—"}</td>
-                          <td>{out(s) ?? "—"}</td>
-                          <td className="num">
-                            {s.minutes !== null && hours(s.minutes)}{s.status !== "ok" && <>{s.minutes !== null && <br />}<span className={atWork(s) ? undefined : "bad"}>{STATUS[s.status]}</span></>}
-                            {s.check && <><br /><span className="bad">No break logged</span></>}
-                            {s.overtime > 0 && <><br /><span className="muted">{hours(s.overtime)} overtime</span></>}
-                            {s.pay !== undefined && <><br /><span className="muted">{peso(s.pay)}</span></>}
-                          </td>
-                        </tr>
-                      ))}
+                      <DayRows shifts={t.shifts} link={(day) => `/attendance?day=${day}&who=${t.id}${store ? `&store=${store.id}` : ""}`} />
                     </tbody>
-                    <tfoot><tr><td colSpan={3}>Total{t.holidayPay > 0 && <><br /><span className="muted">{peso(t.holidayPay)} is holiday extra</span></>}{t.overtimePay > 0 && <><br /><span className="muted">{peso(t.overtimePay)} is for overtime</span></>}{t.unpaid > 0 && <><br /><span className="muted">{hours(t.unpaid)} past a full hour, not paid</span></>}</td><td className="num">{hours(t.minutes)}{pay && <><br />{peso(t.pay)}</>}</td></tr></tfoot>
+                    <tfoot><tr><td colSpan={3}>Total{t.holidayPay > 0 && <><br /><span className="muted">{peso(t.holidayPay)} is holiday extra</span></>}{t.overtimePay > 0 && <><br /><span className="muted">{peso(t.overtimePay)} is for overtime</span></>}{t.unpaid > 0 && <><br /><span className="muted">{hours(t.unpaid)} past a full hour, not paid</span></>}{t.rest > 0 && <span className="phone"><br /><span className="muted">{hours(t.rest)} breaks</span></span>}</td><td className="num wide">{hours(t.rest)}</td><td className="num">{hours(t.minutes)}{pay && <><br />{peso(t.pay)}</>}</td></tr></tfoot>
                   </table>
                   {pay && <p className="noprint"><Link href={`/employees/${t.id}`}>Wage and benefits</Link></p>}
                 </details>
               </li>
             ))}
           </ul>
-          <p className="muted">Hours run from each time in to its time out. Breaks are not in the hours.
+          <p className="muted">Hours run from the time in to the time out, without the breaks. Breaks are not paid.
             Overtime is each full hour after 8 hours of work in a day. Minutes past the last full hour are not paid.
             {store && " A shift belongs to the store where it started. Hours at other stores are not in this report."}</p>
           </div>
