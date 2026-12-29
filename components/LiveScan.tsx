@@ -4,33 +4,41 @@ import { cameraError, openCamera } from "@/lib/camera";
 import { distance, faceProblem, loadFaceReader, MATCH_DISTANCE, type Box, type FaceSample } from "@/lib/face";
 import { blinkWatcher, jumped, loadEyeReader, type Sight } from "@/lib/liveness";
 
-const BLINKS = 2;
-/** Only recent blinks count, so a photo can't collect odd misreadings over time. */
-const MEMORY_MS = 8_000;
+/** Pictures needed to identify someone. At least one is taken at the blink. */
+const PICTURES = 3;
+/** Between readings before the blink, so there is time to see a blink. */
+const READ_EVERY_MS = 250;
 /** Without the blinks by then, the box turns red. */
 const DOUBT_MS = 6_000;
 /** A face may be missed for this long, for example in one bad frame. */
 const LOST_MS = 400;
 
 type Props = {
-  /** Set once the person is identified. The camera then only checks that they are still there. */
+  /**
+   * Set while the person is being served. The camera then only checks that they are
+   * still there, and looks for the next person when this is cleared.
+   */
   name?: string;
+  /** Hides the camera and stops looking, but keeps it on so that it comes back at once. */
+  paused: boolean;
   /** Called with a live person's face. Returns what to say if they weren't recognised. */
   onPerson: (samples: FaceSample[]) => Promise<string | null>;
-  /** The identified person walked away. */
+  /** The person being served walked away. */
   onLeave: () => void;
 };
 
-/** A picture of a face that has just blinked, kept in memory only. */
-type Shot = { sight: Sight; picture: HTMLCanvasElement };
 type Mark = { box: Box; colour: "" | "good" | "bad"; label: string };
+
+/** The first reading on a page is slow, so it is done before anyone needs it. */
+let warm = false;
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * The attendance camera. It stays on, and gives no name until the face has
- * blinked, which a photo can't do. The person is identified from pictures taken
- * at the blinks, so a photo can't take the place of whoever blinked.
+ * blinked, which a photo can't do. To be quick, the face is read while waiting
+ * for the blink. The picture taken at the blink must be of the same person, so
+ * a photo can't take the place of whoever blinked.
  */
 export function LiveScan(props: Props) {
   const latest = useRef(props);
@@ -59,47 +67,70 @@ export function LiveScan(props: Props) {
       video.srcObject = stream;
       await video.play();
       if (video.videoHeight) setRatio(video.videoWidth / video.videoHeight);
-      // The first reading is slow, so it is done before anyone needs it.
-      await readFaces(video);
+      if (!warm) await readFaces(video);
+      warm = true;
       if (stopped) return;
 
       let last: Sight | undefined;
-      let shots: Shot[] = [];
+      let samples: FaceSample[] = [];
       let blinked = blinkWatcher();
       let since = 0;
-      /** Set just after a blink, so the picture is taken with the eyes open again. */
-      let take = 0;
+      let serving: string | undefined;
+      let left = false;
+      let hasBlinked = false;
+      let readAt = 0;
       const startAgain = () => {
-        shots = [];
-        take = 0;
+        samples = [];
+        hasBlinked = false;
         blinked = blinkWatcher();
         since = performance.now();
       };
-      const takeShot = (sight: Sight): Shot => {
-        const picture = document.createElement("canvas");
-        picture.width = video.videoWidth;
-        picture.height = video.videoHeight;
-        picture.getContext("2d")!.drawImage(video, 0, 0);
-        return { sight, picture };
-      };
-      /** The numbers of the face in a picture, or null if it isn't good enough. */
-      const readNumbers = async ({ sight, picture }: Shot) => {
-        const [face] = await readFaces(picture);
-        return face && !jumped(sight, { ...face, width: sight.width, height: sight.height }) && Math.abs(face.turn) <= 0.2
-          ? face.embedding : null;
+      /** Reads the followed face now. False if it isn't good enough, or is someone else. */
+      const read = async (sight: Sight) => {
+        const [face] = await readFaces(video);
+        readAt = performance.now();
+        if (!face || Math.abs(face.turn) > 0.2 || jumped(sight, { ...face, width: sight.width, height: sight.height })) return false;
+        if (samples[0] && distance(samples[0].embedding, face.embedding) > MATCH_DISTANCE) return false;
+        samples.push({ pose: "front", embedding: face.embedding });
+        return true;
       };
 
       while (!stopped) {
         if (stream.getVideoTracks()[0].readyState === "ended") throw new Error("camera stopped");
         await new Promise((resolve) => setTimeout(resolve, last ? 15 : 150));
         if (stopped) return;
+        if (latest.current.paused) {
+          last = undefined;
+          serving = undefined;
+          setMark(null);
+          await pause(100);
+          continue;
+        }
+        // Some browsers stop a video while it is hidden.
+        if (video.paused) await video.play();
         const faces = readEyes(video);
         const { name } = latest.current;
         const face = faces[0];
 
+        if (name !== serving) {
+          serving = name;
+          left = false;
+          if (!name) startAgain();
+        }
+        if (name && left) {
+          await pause(50);
+          continue;
+        }
+        const leave = () => {
+          left = true;
+          last = undefined;
+          setMark(null);
+          latest.current.onLeave();
+        };
+
         if (!face) {
           if (last && performance.now() - last.at < LOST_MS) continue;
-          if (name) return latest.current.onLeave();
+          if (name) { leave(); continue; }
           last = undefined;
           startAgain();
           setMark(null);
@@ -109,7 +140,7 @@ export function LiveScan(props: Props) {
         const swapped = !last || jumped(last, face);
         last = face;
         if (name) {
-          if (swapped) return latest.current.onLeave();
+          if (swapped) { leave(); continue; }
           setMark({ box: face, colour: "good", label: name });
           setPrompt("");
           continue;
@@ -128,25 +159,18 @@ export function LiveScan(props: Props) {
         setMark(waited > DOUBT_MS
           ? { box: face, colour: "bad", label: "Waiting for blink" }
           : { box: face, colour: "", label: "Checking…" });
-        setPrompt(waited > DOUBT_MS ? "Blink twice. Photos are not accepted." : "Look at the camera and blink twice");
+        setPrompt(waited > DOUBT_MS ? "Please blink. Photos are not accepted." : "Look at the camera and blink");
 
-        if (take > 0) {
-          shots.push(takeShot(face));
-          take -= 1;
+        if (!hasBlinked) {
+          hasBlinked = blinked(face);
+          const due = samples.length < PICTURES - 1 && performance.now() - readAt > READ_EVERY_MS;
+          if (!hasBlinked && due) await read(face);
+          // The next frame is read, when the eyes are open again.
+          continue;
         }
-        shots = shots.filter((shot) => face.at - shot.sight.at <= MEMORY_MS);
-        // Two pictures after the last blink, because matching needs three views.
-        if (blinked(face)) take = shots.length >= BLINKS - 1 ? 2 : 1;
-        if (shots.length <= BLINKS) continue;
-
-        const samples: FaceSample[] = [];
-        for (const shot of shots) {
-          const numbers = await readNumbers(shot);
-          if (stopped) return;
-          if (!numbers || (samples[0] && distance(samples[0].embedding, numbers) > MATCH_DISTANCE)) break;
-          samples.push({ pose: "front", embedding: numbers });
-        }
-        if (samples.length < shots.length) { startAgain(); continue; }
+        if (!await read(face)) { startAgain(); continue; }
+        if (stopped) return;
+        if (samples.length < PICTURES) continue;
         const retry = await latest.current.onPerson(samples);
         if (stopped) return;
         if (retry) {
@@ -155,7 +179,7 @@ export function LiveScan(props: Props) {
           await pause(2500);
           last = undefined;
         } else {
-          while (!stopped && !latest.current.name) await pause(20);
+          while (!stopped && !latest.current.name && !latest.current.paused) await pause(20);
         }
       }
     }
@@ -180,7 +204,7 @@ export function LiveScan(props: Props) {
 
   if (error) {
     return (
-      <section className="card">
+      <section className="card" hidden={props.paused}>
         <p className="error" role="alert">{error}</p>
         <button className="btn" onClick={() => { setError(null); setAttempt(attempt + 1); }}>Try again</button>
       </section>
@@ -189,7 +213,7 @@ export function LiveScan(props: Props) {
 
   const box = mark?.box;
   return (
-    <section className="card">
+    <section className="card" hidden={props.paused}>
       {!props.name && <p className="prompt" aria-live="polite">{prompt}</p>}
       <div className="camera" style={{ aspectRatio: ratio, width: `min(100%, ${(props.name ? 45 : 60) * ratio}vh)` }}>
         <video ref={videoRef} playsInline muted />

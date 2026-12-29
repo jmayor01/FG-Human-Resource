@@ -33,7 +33,7 @@ Opening the scan screen also signs out any staff member who forgot to. The brows
 the setup after 400 days at most, or when its site data is cleared.
 
 - The time comes from the server and the location from the device's setup.
-- The person looks at the camera and blinks twice. No name shows until the blinks are seen,
+- The person looks at the camera and blinks. No name shows until the blink is seen,
   so a photo is refused. The face is followed frame by frame, so it can't be swapped for a
   photo in between. A video of someone blinking could still pass.
 - Matching limits are in `kiosk_identify`. Check them with real staff before payroll use.

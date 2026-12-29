@@ -37,6 +37,7 @@ ul.list a { color: inherit; text-decoration: none; display: flex; justify-conten
 dl { display: grid; grid-template-columns: auto 1fr; gap: .4rem 1.25rem; margin: 0; }
 dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
 .notice { display: grid; gap: .6rem; margin: 0; padding-left: 1.2rem; }
+[hidden] { display: none !important; }
 .camera { position: relative; background: #101512; border-radius: 10px; overflow: hidden; margin: 0 auto; }
 .camera video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
 .camera .oval { position: absolute; left: 50%; top: 50%; height: 80%; aspect-ratio: 3 / 4; transform: translate(-50%, -50%); border: 4px solid #ffffffb0; border-radius: 50%; pointer-events: none; }

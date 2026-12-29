@@ -6,11 +6,12 @@ import { manilaClock, manilaTime } from "@/lib/time";
 import { LiveScan } from "./LiveScan";
 
 type View =
-  | { at: "scan"; id: number }
+  | { at: "scan" }
   | { at: "pin"; error?: string; no?: string; reason?: string }
   | { at: "busy" }
-  | { at: "choose"; match: Match; id?: number }
-  | { at: "done"; text: string; detail: string }
+  // live: the camera saw them, and stays on for the next person.
+  | { at: "choose"; match: Match; live?: boolean; saving?: boolean }
+  | { at: "done"; text: string; detail: string; name: string; live?: boolean }
   | { at: "problem"; text: string };
 
 const PROBLEMS: Record<KioskError["error"], string> = {
@@ -23,8 +24,6 @@ const PROBLEMS: Record<KioskError["error"], string> = {
   duplicate: "Already recorded",
   server: "Couldn't reach the server. Nothing was recorded.",
 };
-let scanCount = 0;
-const newScan = (): View => ({ at: "scan", id: ++scanCount });
 const LABEL = { in: "Time in", out: "Time out" };
 
 export function Kiosk({ location, staffSignedIn }: { location: string; staffSignedIn: boolean }) {
@@ -32,7 +31,7 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
-    setView(newScan());
+    setView({ at: "scan" });
     setNow(new Date());
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
@@ -55,13 +54,13 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
 
   // Goes back to the start by itself, so nobody is left identified on the screen.
   useEffect(() => {
-    const seconds = { scan: 0, busy: 0, pin: 120, choose: 30, done: 4, problem: 8 }[view.at];
+    const seconds = { scan: 0, busy: 0, pin: 120, choose: 30, done: 2, problem: 8 }[view.at];
     if (!seconds) return;
-    const timer = setTimeout(() => setView(newScan()), seconds * 1000);
+    const timer = setTimeout(() => setView({ at: "scan" }), seconds * 1000);
     return () => clearTimeout(timer);
   }, [view]);
 
-  const home = () => setView(newScan());
+  const home = () => setView({ at: "scan" });
 
   async function ask<T extends object>(request: Promise<T | KioskError>): Promise<T | KioskError> {
     setView({ at: "busy" });
@@ -72,13 +71,14 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
     }
   }
 
-  async function choose(match: Match, kind: "in" | "out") {
-    const result = await ask(record(match.scanId, kind));
+  async function choose(match: Match, kind: "in" | "out", live?: boolean) {
+    setView({ at: "choose", match, live, saving: true });
+    const result = await record(match.scanId, kind).catch((): KioskError => ({ error: "server" }));
     if ("error" in result) {
       const at = result.at ? ` at ${manilaClock(result.at)}.` : "";
       return setView({ at: "problem", text: PROBLEMS[result.error] + at });
     }
-    setView({ at: "done", text: `${LABEL[kind]} recorded`, detail: `${match.name} · ${manilaClock(result.at)} · ${location}` });
+    setView({ at: "done", text: `${LABEL[kind]} recorded`, detail: `${match.name} · ${manilaClock(result.at)} · ${location}`, name: match.name, live });
   }
 
   return (
@@ -88,24 +88,23 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
         <span>{now && manilaTime(now.toISOString())}</span>
       </div>
 
-      {(view.at === "scan" || (view.at === "choose" && view.id)) && (
-        <LiveScan
-          key={view.id}
-          name={view.at === "choose" ? view.match.name : undefined}
-          onPerson={async (samples) => {
-            const result = await identify(samples).catch(() => ({ error: "server" as const }));
-            if ("error" in result) {
-              if (result.error === "unknown") return "We don't recognise you. Come closer and face the light.";
-              setView({ at: "problem", text: PROBLEMS[result.error] });
-              return null;
-            }
-            // Keeps the camera on, unless they pressed something else meanwhile.
-            setView((v) => (v.at === "scan" ? { at: "choose", match: result, id: v.id } : v));
+      <LiveScan
+        name={view.at === "choose" ? view.match.name : view.at === "done" ? view.name : undefined}
+        paused={!(view.at === "scan" || ((view.at === "choose" || view.at === "done") && view.live))}
+        onPerson={async (samples) => {
+          const result = await identify(samples).catch(() => ({ error: "server" as const }));
+          if ("error" in result) {
+            if (result.error === "unknown") return "We don't recognise you. Come closer and face the light.";
+            setView((v) => (v.at === "scan" ? { at: "problem", text: PROBLEMS[result.error] } : v));
             return null;
-          }}
-          onLeave={home}
-        />
-      )}
+          }
+          // Unless they pressed something else meanwhile.
+          setView((v) => (v.at === "scan" ? { at: "choose", match: result, live: true } : v));
+          return null;
+        }}
+        // While it is being recorded, or just was, the result still has to be shown.
+        onLeave={() => setView((v) => (v.at === "choose" && !v.saving ? { at: "scan" } : v))}
+      />
       {view.at === "scan" && (
         <>
           <button className="btn plain" onClick={() => setView({ at: "pin" })}>Can&apos;t scan? Approve with a PIN</button>
@@ -148,10 +147,10 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
           <div className="grid2">
             {(["in", "out"] as const).map((kind) => (
               <button key={kind} className={kind === view.match.suggest ? "btn big" : "btn big plain"}
-                onClick={() => choose(view.match, kind)}>{LABEL[kind]}</button>
+                disabled={view.saving} onClick={() => choose(view.match, kind, view.live)}>{LABEL[kind]}</button>
             ))}
           </div>
-          <button className="btn plain" onClick={home}>That&apos;s not me</button>
+          <button className="btn plain" disabled={view.saving} onClick={home}>That&apos;s not me</button>
         </section>
       )}
 
