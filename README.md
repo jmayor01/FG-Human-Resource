@@ -34,8 +34,9 @@ the setup after 400 days at most, or when its site data is cleared.
 
 - The time comes from the server and the location from the device's setup.
 - The name appears as soon as the face is recognised. One head turn, to a random side,
-  must follow before time in or time out. This stops a plain photo, but does not make
-  cheating impossible.
+  must follow before time in or time out. After a failed scan it asks for two. The turn is
+  followed frame by frame, so swapping one photo for another is refused. A video that
+  happens to turn the right way could still pass.
 - Matching limits are in `kiosk_identify`. Check them with real staff before payroll use.
 - Records are never edited or deleted. HR cancels one, with a reason, and adds another.
 
@@ -64,6 +65,8 @@ Cameras only work on `https` addresses or `localhost`.
 - The scan runs on the phone or tablet. Photos are never uploaded or saved, only 128 numbers per view.
 - The app cannot read those numbers back, even for HR (`supabase/migrations`).
 - They are deleted when consent is withdrawn or the employee is set to inactive.
+- Faces registered on one device work on every device. If a camera struggles with someone,
+  open them on that phone and use **Add scan from this phone**.
 - A face that already belongs to another employee is refused.
 - Staff should be present during registration.
 - The consent text in `lib/consent.ts` is a draft for the Data Protection Officer to review.

@@ -56,9 +56,9 @@ export async function saveEmployee(id: string | null, _: FormState, form: FormDa
   redirect(id ? `/employees/${id}` : `/employees/${data.id}/face`);
 }
 
-export async function enrollFace(employeeId: string, signedName: string, samples: FaceSample[]): Promise<string | null> {
+export async function enrollFace(employeeId: string, signedName: string, samples: FaceSample[], add = false): Promise<string | null> {
   const { supabase } = await requireStaff();
-  const valid = signedName.trim().length > 0 && Array.isArray(samples) && samples.every(
+  const valid = (add || signedName.trim().length > 0) && Array.isArray(samples) && samples.every(
     (s) => Array.isArray(s.embedding) && s.embedding.length === EMBEDDING_SIZE && s.embedding.every(Number.isFinite),
   );
   if (!valid) return "The face scan was incomplete. Please scan again.";
@@ -68,9 +68,12 @@ export async function enrollFace(employeeId: string, signedName: string, samples
     p_signed_name: signedName.trim(),
     p_model: FACE_MODEL,
     p_samples: samples,
+    p_add: add,
   });
   if (error) return "Couldn't save the face. Check the connection and try again.";
   if (data?.taken) return `This face is already registered to ${data.taken}. Nothing was saved.`;
+  if (data?.error === "different") return "This doesn't look like the same person, so nothing was saved. Try again in better light.";
+  if (data?.error === "full") return "This person already has enough scans. To start over, use Scan face again.";
   revalidatePath("/");
   revalidatePath(`/employees/${employeeId}`);
   return null;

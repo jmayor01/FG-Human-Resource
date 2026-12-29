@@ -47,6 +47,9 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
               {active ? "Scan face again" : "Register face"}
             </Link>
           )}
+          {e.status === "active" && active && (
+            <Link className="btn plain" href={`/employees/${e.id}/face?add=1`}>Add scan from this phone</Link>
+          )}
           {active && <DeleteFaceButton employeeId={e.id} />}
         </div>
       </section>

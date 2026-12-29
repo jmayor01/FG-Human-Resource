@@ -27,8 +27,6 @@ const PROBLEMS: Record<KioskError["error"], string> = {
 const MAX_FAILS = 3;
 const PAUSE_MS = 30_000;
 let scanCount = 0;
-/** Every scan gets a new random turn. */
-const newScan = (skip?: number[][]): View => ({ at: "scan", id: ++scanCount, steps: randomSteps(), skip });
 const LABEL = { in: "Time in", out: "Time out" };
 
 export function Kiosk({ location, staffSignedIn }: { location: string; staffSignedIn: boolean }) {
@@ -36,8 +34,13 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
   const [now, setNow] = useState<Date | null>(null);
   const [pausedUntil, setPausedUntil] = useState(0);
   const fails = useRef(0);
+  /** Set by a failed scan, until someone is identified. */
+  const strict = useRef(false);
   /** The face now being served, so it isn't scanned again straight after. */
   const face = useRef<number[][]>(undefined);
+
+  /** Every scan gets new random turns. */
+  const newScan = (skip?: number[][]): View => ({ at: "scan", id: ++scanCount, steps: randomSteps(strict.current), skip });
 
   useEffect(() => {
     setView(newScan());
@@ -74,6 +77,7 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
 
   function scanFailed(text: string) {
     fails.current += 1;
+    strict.current = true;
     if (fails.current >= MAX_FAILS) {
       fails.current = 0;
       setPausedUntil(Date.now() + PAUSE_MS);
@@ -130,6 +134,7 @@ export function Kiosk({ location, staffSignedIn }: { location: string; staffSign
               const result = await ask(identify(samples));
               if (!("error" in result)) {
                 fails.current = 0;
+                strict.current = false;
                 setView({ at: "choose", match: result });
               } else if (result.error === "unknown") scanFailed(PROBLEMS.unknown);
               else setView({ at: "problem", text: PROBLEMS[result.error] });

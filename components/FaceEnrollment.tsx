@@ -7,7 +7,7 @@ import { CONSENT_NOTICE } from "@/lib/consent";
 import type { FaceSample } from "@/lib/face";
 import { FaceCapture, REGISTER_STEPS } from "./FaceCapture";
 
-export function FaceEnrollment({ employeeId }: { employeeId: string }) {
+export function FaceEnrollment({ employeeId, add }: { employeeId: string; add: boolean }) {
   const router = useRouter();
   const [signedName, setSignedName] = useState("");
   const [agreed, setAgreed] = useState(false);
@@ -21,7 +21,7 @@ export function FaceEnrollment({ employeeId }: { employeeId: string }) {
     setSaving(true);
     setError(null);
     try {
-      const problem = await enrollFace(employeeId, signedName, samples);
+      const problem = await enrollFace(employeeId, signedName, samples, add);
       // Stays on "Saving…" until the employee page opens, so it can't be saved twice.
       if (!problem) return router.push(`/employees/${employeeId}`);
       setError(problem);
@@ -35,7 +35,7 @@ export function FaceEnrollment({ employeeId }: { employeeId: string }) {
     return (
       <section className="card">
         <h2>Face scan complete</h2>
-        <p>Save it to finish registering {signedName.trim()}.</p>
+        <p>{add ? "Save it to add this scan." : `Save it to finish registering ${signedName.trim()}.`}</p>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row">
           <button className="btn" disabled={saving} onClick={save}>{saving ? "Saving…" : "Save face"}</button>
@@ -46,6 +46,16 @@ export function FaceEnrollment({ employeeId }: { employeeId: string }) {
   }
 
   if (scanning) return <FaceCapture steps={REGISTER_STEPS} onDone={setSamples} />;
+
+  if (add) {
+    return (
+      <section className="card">
+        <p>This adds a scan from this phone&apos;s camera and keeps the earlier ones. It helps when the attendance device can&apos;t recognise someone who was registered on another phone.</p>
+        <p>Do it in the light where they will time in. They already agreed to face attendance.</p>
+        <button className="btn" onClick={() => setScanning(true)}>Start face scan</button>
+      </section>
+    );
+  }
 
   return (
     <form className="card" onSubmit={(e) => { e.preventDefault(); setScanning(true); }}>

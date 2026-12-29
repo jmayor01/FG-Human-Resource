@@ -9,25 +9,38 @@ export const REGISTER_STEPS: ScanStep[] = ["front", "side", "otherSide", "front"
 
 /**
  * Attendance: one turn, to a random side. A plain photo can't follow it, and a
- * wrong turn ends the scan. Both sides of the check are read twice.
+ * wrong turn ends the scan. The turn is also followed frame by frame, see jumped().
  */
-export function randomSteps(): ScanStep[] {
-  const turn = crypto.getRandomValues(new Uint8Array(1))[0] % 2 ? "left" : "right";
-  return ["front", "front", turn, turn];
+export function randomSteps(strict: boolean): ScanStep[] {
+  const turn = (): ScanStep => (crypto.getRandomValues(new Uint8Array(1))[0] % 2 ? "left" : "right");
+  const first = turn();
+  // After a failed scan it asks for two turns, so trying again with a video gets harder.
+  return strict ? ["front", "front", first, "front", turn(), "front"] : ["front", "front", first, first];
 }
 
 const PROMPTS: Record<ScanStep, string> = {
   front: "Look straight at the camera",
   side: "Slowly turn your head to one side",
   otherSide: "Now turn to the other side",
-  left: "← Turn your head to your left",
-  right: "Turn your head to your right →",
+  left: "← Slowly turn your head to your left",
+  right: "Slowly turn your head to your right →",
 };
 
 // How far the head may be turned, on the scale of Reading.turn.
 const FRONT_MAX = 0.2;
 const SIDE_MIN = 0.3;
 const SIDE_MAX = 0.75;
+
+/**
+ * True when the face moved further between two frames than a head can. That is
+ * what happens when one photo is swapped for another instead of a person turning.
+ */
+function jumped(before: Reading, now: Reading) {
+  const size = now.height / before.height;
+  return Math.abs(now.turn - before.turn) > 0.2
+    || Math.hypot((now.centreX - before.centreX) / before.width, (now.centreY - before.centreY) / before.height) > 0.5
+    || size > 1.4 || size < 1 / 1.4;
+}
 
 function cameraError(error: unknown): string {
   const name = error instanceof DOMException ? error.name : "";
@@ -54,7 +67,8 @@ type Props = {
   };
 };
 
-const LIVE_SECONDS = 20;
+/** 20 seconds for one turn, 30 for two. */
+const SECONDS_PER_STEP = 5;
 
 /** Guided face scan. The steps and callbacks are read once, when the scan starts. */
 export function FaceCapture(props: Props) {
@@ -100,6 +114,20 @@ export function FaceCapture(props: Props) {
       let deadline = Infinity;
       let away = 0;
       let skip = live?.skip;
+      /** The last sight of the person being followed, once they are recognised. */
+      let last: Reading | undefined;
+      let jumps = 0;
+      const startAgain = async (message: string) => {
+        samples = [];
+        last = undefined;
+        deadline = Infinity;
+        steady = 0;
+        wrongWay = 0;
+        setName(null);
+        setStep(0);
+        setHint(message);
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      };
 
       while (!stopped) {
         if (media.getVideoTracks()[0].readyState === "ended") throw new Error("camera stopped");
@@ -120,6 +148,14 @@ export function FaceCapture(props: Props) {
               continue;
             }
             skip = undefined;
+          }
+          if (last && faces.length) {
+            if (jumped(last, faces[0])) {
+              if (++jumps >= 2) return live.onFail("Please turn your head slowly.");
+              await startAgain("Please turn slowly. Let's start again.");
+              continue;
+            }
+            last = faces[0];
           }
         }
 
@@ -154,21 +190,19 @@ export function FaceCapture(props: Props) {
               if (want === "side") firstSide = side;
               samples = [...samples, { pose: want === "front" ? "front" : "side", embedding }];
               if (samples.length === steps.length) return onDone(samples);
-              if (live && want === "front" && steps[samples.length] !== "front") {
+              if (live && want === "front" && samples.length === 2) {
                 setHint("Checking…");
                 const found = await live.recognise(samples);
                 if (stopped) return;
                 if ("fail" in found) return live.onFail(found.fail);
                 if ("retry" in found) {
                   // Keeps looking, in case they come closer or someone else steps up.
-                  samples = [];
-                  setHint(found.retry);
-                  setStep(0);
-                  await new Promise((resolve) => setTimeout(resolve, 1500));
+                  await startAgain(found.retry);
                   continue;
                 }
                 setName(found.name);
-                deadline = performance.now() + LIVE_SECONDS * 1000;
+                last = faces[0];
+                deadline = performance.now() + steps.length * SECONDS_PER_STEP * 1000;
               }
             }
             setStep(samples.length);
