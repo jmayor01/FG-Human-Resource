@@ -14,15 +14,16 @@ export type FaceSample = { pose: "front" | "side"; embedding: number[] };
 export type Reading = {
   centreX: number;
   centreY: number;
+  width: number;
   height: number;
-  /** 0 facing the camera, towards -1 or 1 as the head turns. */
+  /** 0 facing the camera, towards 1 as they turn to their own left, -1 to their right. */
   turn: number;
   embedding: number[];
 };
 
 let loading: Promise<(video: HTMLVideoElement) => Promise<Reading[]>> | undefined;
 
-/** Loads the face library once, in the browser only, and returns a face reader. */
+/** Loads the face library once, in the browser only, and returns a reader that lists the nearest face first. */
 export function loadFaceReader() {
   loading ??= (async () => {
     const url = "/face/face-api.esm.js";
@@ -44,11 +45,12 @@ export function loadFaceReader() {
         return {
           centreX: x + width / 2,
           centreY: y + height / 2,
+          width,
           height,
           turn: Math.max(-1, Math.min(1, (left - right) / (left + right || 1))),
           embedding: Array.from(descriptor),
         };
-      });
+      }).sort((a, b) => b.height - a.height);
     };
   })().catch((error) => {
     loading = undefined;
@@ -62,7 +64,8 @@ export const distance = (a: number[], b: number[]) => Math.hypot(...a.map((v, i)
 /** Says what is wrong with the picture, or null when the face is usable. */
 export function faceProblem(faces: Reading[]): string | null {
   if (faces.length === 0) return "Move your face into the oval";
-  if (faces.length > 1) return "Only one person at a time, please";
+  // People further back, such as a queue, are ignored.
+  if (faces.length > 1 && faces[1].height > faces[0].height * 0.6) return "Only one person at a time, please";
   const [{ centreX, centreY, height }] = faces;
   if (height < 0.3) return "Come a little closer";
   if (height > 0.85) return "Move back a little";

@@ -1,13 +1,29 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { distance, faceProblem, loadFaceReader, MATCH_DISTANCE, type FaceSample } from "@/lib/face";
+import { distance, faceProblem, loadFaceReader, MATCH_DISTANCE, type FaceSample, type Reading } from "@/lib/face";
 
-const STEPS = [
-  "Look straight at the camera",
-  "Slowly turn your head to one side",
-  "Now turn to the other side",
-  "Look straight at the camera again",
-];
+export type ScanStep = "front" | "side" | "otherSide" | "left" | "right";
+
+/** Registration: HR is present, so either side may come first. */
+export const REGISTER_STEPS: ScanStep[] = ["front", "side", "otherSide", "front"];
+
+/**
+ * Attendance: the turns are chosen at random and a wrong turn ends the scan,
+ * so a photo or a recorded video is unlikely to follow them.
+ */
+export function randomSteps(): ScanStep[] {
+  const turn = (): ScanStep => (crypto.getRandomValues(new Uint8Array(1))[0] % 2 ? "left" : "right");
+  return ["front", turn(), "front", turn(), "front"];
+}
+
+const PROMPTS: Record<ScanStep, string> = {
+  front: "Look straight at the camera",
+  side: "Slowly turn your head to one side",
+  otherSide: "Now turn to the other side",
+  left: "← Turn your head to your left",
+  right: "Turn your head to your right →",
+};
+
 // How far the head may be turned, on the scale of Reading.turn.
 const FRONT_MAX = 0.2;
 const SIDE_MIN = 0.3;
@@ -22,19 +38,37 @@ function cameraError(error: unknown): string {
   return "Couldn't start the face scan. Check the connection, then try again.";
 }
 
-/**
- * Guided scan: front, one side, the other side, front again. Turning the head
- * shows it isn't a still photo, and the two front views must be the same person.
- * It is not a defence against a video replay; HR is present during registration.
- */
-export function FaceCapture({ onDone }: { onDone: (samples: FaceSample[]) => void }) {
+type Props = {
+  steps: ScanStep[];
+  onDone: (samples: FaceSample[]) => void;
+  /** Given for attendance: the camera stays on and a scan starts when someone steps up. */
+  live?: {
+    /** A wrong turn, a different face, or too slow. */
+    onFail: (reason: string) => void;
+    /** They walked away before finishing. */
+    onLeave: () => void;
+    /** The person who just finished, skipped until they step away. */
+    skip?: number[];
+  };
+};
+
+const LIVE_SECONDS = 30;
+
+/** Guided face scan. The steps and callbacks are read once, when the scan starts. */
+export function FaceCapture(props: Props) {
+  const latest = useRef(props);
+  const { steps } = latest.current;
   const videoRef = useRef<HTMLVideoElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [step, setStep] = useState(0);
   const [hint, setHint] = useState<string | null>("Starting the camera…");
   const [error, setError] = useState<string | null>(null);
+  const [box, setBox] = useState<Reading | null>(null);
+  const [ratio, setRatio] = useState(4 / 3);
+  const live = !!latest.current.live;
 
   useEffect(() => {
+    const { steps, onDone, live } = latest.current;
     let stopped = false;
     let stream: MediaStream | undefined;
 
@@ -54,23 +88,47 @@ export function FaceCapture({ onDone }: { onDone: (samples: FaceSample[]) => voi
       if (stopped || !video) return;
       video.srcObject = media;
       await video.play();
+      if (video.videoHeight) setRatio(video.videoWidth / video.videoHeight);
 
       let samples: FaceSample[] = [];
       let firstSide = 0;
       let steady = 0;
+      let wrongWay = 0;
+      let deadline = Infinity;
+      let away = 0;
+      let skip = live?.skip;
 
       while (!stopped) {
         if (media.getVideoTracks()[0].readyState === "ended") throw new Error("camera stopped");
         const faces = await readFaces(video);
         if (stopped) return;
+        if (live) {
+          setBox(faces[0] ?? null);
+          if (performance.now() > deadline) return live.onFail("That took too long.");
+          away = faces.length ? 0 : away + 1;
+          if (away >= 3) {
+            if (samples.length > 0) return live.onLeave();
+            skip = undefined;
+          }
+          if (skip && faces.length) {
+            if (distance(skip, faces[0].embedding) <= MATCH_DISTANCE) {
+              setHint("All done. Next person, please step up");
+              await new Promise((resolve) => setTimeout(resolve, 300));
+              continue;
+            }
+            skip = undefined;
+          }
+        }
 
         let problem = faceProblem(faces);
         if (!problem) {
           const { turn, embedding } = faces[0];
-          const front = samples.length === 0 || samples.length === 3;
-          if (front) {
+          const want = steps[samples.length];
+          const side = Math.sign(turn);
+          const asked = want === "left" ? 1 : want === "right" ? -1 : want === "otherSide" ? -firstSide : side;
+          if (want === "front") {
             if (Math.abs(turn) > FRONT_MAX) problem = "Face the camera";
-          } else if (samples.length === 2 && Math.sign(turn) === firstSide) {
+          } else if (Math.abs(turn) >= SIDE_MIN && side !== asked) {
             problem = "Turn the other way";
           } else if (Math.abs(turn) < SIDE_MIN) {
             problem = "Turn a little more";
@@ -78,25 +136,31 @@ export function FaceCapture({ onDone }: { onDone: (samples: FaceSample[]) => voi
             problem = "Too far, turn back a little";
           }
 
+          wrongWay = problem === "Turn the other way" ? wrongWay + 1 : 0;
+          if (live && wrongWay >= 2) return live.onFail("That was the other way.");
+
           // Two good frames in a row, so a single misread frame isn't saved.
           steady = problem ? 0 : steady + 1;
           if (steady >= 2) {
             steady = 0;
-            if (samples.length === 3 && distance(samples[0].embedding, embedding) > MATCH_DISTANCE) {
+            if (want === "front" && samples.length > 0 && distance(samples[0].embedding, embedding) > MATCH_DISTANCE) {
+              if (live) return live.onFail("The face changed during the scan.");
               samples = [];
               problem = "That didn't look like the same person. Let's start again.";
             } else {
-              if (samples.length === 1) firstSide = Math.sign(turn);
-              samples = [...samples, { pose: front ? "front" : "side", embedding }];
-              if (samples.length === STEPS.length) return onDone(samples);
+              if (want === "side") firstSide = side;
+              samples = [...samples, { pose: want === "front" ? "front" : "side", embedding }];
+              if (samples.length === steps.length) return onDone(samples);
+              if (live && samples.length === 1) deadline = performance.now() + LIVE_SECONDS * 1000;
             }
             setStep(samples.length);
           }
         } else {
           steady = 0;
+          wrongWay = 0;
         }
         setHint(problem);
-        await new Promise((resolve) => setTimeout(resolve, 60));
+        await new Promise((resolve) => setTimeout(resolve, live && !faces.length ? 300 : 60));
       }
     }
 
@@ -109,8 +173,14 @@ export function FaceCapture({ onDone }: { onDone: (samples: FaceSample[]) => voi
       stopped = true;
       stream?.getTracks().forEach((t) => t.stop());
     };
-    // onDone is a state setter and never changes.
-  }, [attempt, onDone]);
+  }, [attempt]);
+
+  // An attendance device has nobody watching it, so it recovers by itself.
+  useEffect(() => {
+    if (!error || !live) return;
+    const timer = setTimeout(() => { setError(null); setStep(0); setAttempt((n) => n + 1); }, 10_000);
+    return () => clearTimeout(timer);
+  }, [error, live]);
 
   if (error) {
     return (
@@ -125,12 +195,19 @@ export function FaceCapture({ onDone }: { onDone: (samples: FaceSample[]) => voi
 
   return (
     <section className="card">
-      <p className="prompt" aria-live="polite">{STEPS[step]}</p>
-      <div className="camera">
+      <p className="prompt" aria-live="polite">{PROMPTS[steps[step]]}</p>
+      <div className="camera" style={{ aspectRatio: ratio, width: `min(100%, ${65 * ratio}vh)` }}>
         <video ref={videoRef} playsInline muted />
-        <div className={hint ? "oval" : "oval ok"} />
+        {!live && <div className={hint ? "oval" : "oval ok"} />}
+        {live && box && (
+          // The picture is mirrored, so the box is measured from the right.
+          <div className={hint ? "box" : "box ok"} style={{
+            right: `${(box.centreX - box.width / 2) * 100}%`, top: `${(box.centreY - box.height / 2) * 100}%`,
+            width: `${box.width * 100}%`, height: `${box.height * 100}%`,
+          }} />
+        )}
       </div>
-      <progress max={STEPS.length} value={step} aria-label="Face scan progress" />
+      <progress max={steps.length} value={step} aria-label="Face scan progress" />
       <p className="muted" style={{ textAlign: "center", minHeight: "1.5em" }}>{hint ?? "Good, hold still"}</p>
     </section>
   );

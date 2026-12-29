@@ -1,6 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase";
+import { createClient, signedOutPath } from "@/lib/supabase";
 
 export async function signIn(_: string | null, form: FormData): Promise<string | null> {
   const supabase = await createClient();
@@ -19,5 +19,5 @@ export async function signIn(_: string | null, form: FormData): Promise<string |
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut({ scope: "local" });
-  redirect("/login");
+  redirect(await signedOutPath());
 }

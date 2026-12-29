@@ -49,6 +49,12 @@ export function EmployeeForm({ id, locations, initial }: Props) {
         )}
       </div>
       {state && <p className="error" role="alert">{state.error}</p>}
+      {state?.sameName && (
+        <label className="check">
+          <input type="checkbox" name="same_name_ok" required />
+          <span>This is a different person with the same name.</span>
+        </label>
+      )}
       <button className="btn" disabled={pending}>
         {pending ? "Saving…" : id ? "Save changes" : "Save and continue to face scan"}
       </button>

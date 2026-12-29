@@ -37,9 +37,18 @@ ul.list a { color: inherit; text-decoration: none; display: flex; justify-conten
 dl { display: grid; grid-template-columns: auto 1fr; gap: .4rem 1.25rem; margin: 0; }
 dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
 .notice { display: grid; gap: .6rem; margin: 0; padding-left: 1.2rem; }
-.camera { position: relative; background: #101512; border-radius: 10px; overflow: hidden; aspect-ratio: 4 / 3; }
+.camera { position: relative; background: #101512; border-radius: 10px; overflow: hidden; margin: 0 auto; }
 .camera video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
 .camera .oval { position: absolute; left: 50%; top: 50%; height: 80%; aspect-ratio: 3 / 4; transform: translate(-50%, -50%); border: 4px solid #ffffffb0; border-radius: 50%; pointer-events: none; }
 .camera .oval.ok { border-color: #5fe08b; }
+.camera .box { position: absolute; border: 4px solid #fff; border-radius: 10px; pointer-events: none; }
+.camera .box.ok { border-color: #5fe08b; }
 .prompt { font-size: 1.35rem; font-weight: 700; text-align: center; min-height: 2em; }
 progress { width: 100%; height: .75rem; accent-color: var(--brand); }
+main.kiosk { min-height: 100dvh; align-content: start; }
+main.kiosk .card { text-align: center; }
+main.kiosk .field { text-align: left; }
+.btn.big { min-height: 96px; font-size: 1.5rem; }
+.card.done { background: var(--good-bg); border-color: var(--brand); padding: 3rem 1.25rem; }
+.voided > strong { text-decoration: line-through; }
+summary { font-weight: 600; cursor: pointer; min-height: 32px; }

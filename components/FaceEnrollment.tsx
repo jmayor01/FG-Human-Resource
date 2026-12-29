@@ -5,7 +5,7 @@ import { useState } from "react";
 import { enrollFace } from "@/app/employees/actions";
 import { CONSENT_NOTICE } from "@/lib/consent";
 import type { FaceSample } from "@/lib/face";
-import { FaceCapture } from "./FaceCapture";
+import { FaceCapture, REGISTER_STEPS } from "./FaceCapture";
 
 export function FaceEnrollment({ employeeId }: { employeeId: string }) {
   const router = useRouter();
@@ -45,11 +45,11 @@ export function FaceEnrollment({ employeeId }: { employeeId: string }) {
     );
   }
 
-  if (scanning) return <FaceCapture onDone={setSamples} />;
+  if (scanning) return <FaceCapture steps={REGISTER_STEPS} onDone={setSamples} />;
 
   return (
     <form className="card" onSubmit={(e) => { e.preventDefault(); setScanning(true); }}>
-      <h2>Please hand the tablet to the employee</h2>
+      <h2>Please hand this device to the employee</h2>
       <ul className="notice">{CONSENT_NOTICE.map((line) => <li key={line}>{line}</li>)}</ul>
       <label className="check">
         <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} required />

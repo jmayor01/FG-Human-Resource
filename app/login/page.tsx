@@ -1,22 +1,15 @@
-"use client";
-import { useActionState } from "react";
-import { signIn } from "./actions";
+import Link from "next/link";
+import { cookies } from "next/headers";
+import { KIOSK_COOKIE } from "@/lib/supabase";
+import { LoginForm } from "./LoginForm";
 
-export default function LoginPage() {
-  const [error, action, pending] = useActionState(signIn, null);
+export default async function LoginPage() {
+  const isKiosk = (await cookies()).has(KIOSK_COOKIE);
   return (
     <main className="narrow">
       <h1>FG Human Resource</h1>
-      <form action={action} className="card">
-        <label className="field">Email
-          <input name="email" type="email" autoComplete="username" required />
-        </label>
-        <label className="field">Password
-          <input name="password" type="password" autoComplete="current-password" required />
-        </label>
-        {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
-      </form>
+      <LoginForm />
+      {isKiosk && <Link className="btn plain" href="/kiosk">Back to attendance</Link>}
     </main>
   );
 }
